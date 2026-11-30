@@ -126,6 +126,8 @@ const Streak = {
     });
     const seed = [
       { id: 'group:kg', type: 'group', key: 'kg', name: '备考', parent: null },
+      { id: 'group:gongbian', type: 'group', key: 'gongbian', name: '考公考编', parent: 'group:kg' },
+      { id: 'group:kaoyan', type: 'group', key: 'kaoyan', name: '考研', parent: 'group:kg' },
       { id: 'group:sport', type: 'group', key: 'sport', name: '运动', parent: null },
       { id: 'group:work', type: 'group', key: 'work', name: '创作', parent: null },
       { id: 'group:growth', type: 'group', key: 'growth', name: '成长', parent: null },
@@ -136,7 +138,11 @@ const Streak = {
       { id: 'growth:炭炭', type: 'custom', name: '炭炭', ref: '炭炭', parent: 'group:english', auto: 1 },
       { id: 'work:game', type: 'work', sub: 'game', name: '游戏', ref: '' },
       { id: 'work:write', type: 'work', sub: 'write', name: '写作', ref: '' },
-      { id: 'kg:言语', type: 'kg', name: '言语', ref: '言语' },
+      { id: 'kg:言语', type: 'kg', name: '言语', ref: '言语', parent: 'group:gongbian' },
+      { id: 'kg:普通心理学', type: 'kg', name: '普通心理学', ref: '普通心理学', parent: 'group:kaoyan' },
+      { id: 'kg:发展心理学', type: 'kg', name: '发展心理学', ref: '发展心理学', parent: 'group:kaoyan' },
+      { id: 'kg:实验心理学', type: 'kg', name: '实验心理学', ref: '实验心理学', parent: 'group:kaoyan' },
+      { id: 'kg:现代心理与教育统计', type: 'kg', name: '现代心理与教育统计', ref: '现代心理与教育统计', parent: 'group:kaoyan' },
       { id: 'sport:大小脸改善', type: 'sport', name: '大小脸改善', ref: '大小脸改善' },
       { id: 'sport:天鹅颈', type: 'sport', name: '天鹅颈', ref: '天鹅颈' }
     ];
@@ -147,7 +153,8 @@ const Streak = {
     // 自动发现：学习各科目、运动各项目（日志里出现过就进续火花，后续新增项目自动进入）
     const kgSubs = {};
     Object.values(S.get('kgLogs', {}) || {}).forEach(arr => (arr || []).forEach(l => { if (l.subject) kgSubs[kgNorm(l.subject)] = 1; }));
-    Object.keys(kgSubs).forEach(sub => { const id = 'kg:' + sub; if (!byId[id]) { byId[id] = Object.assign(base(), { id, type: 'kg', name: sub, ref: sub }); d.items.push(byId[id]); } });
+    const KY = (window.KG && window.KG.KAOYAN_SUBJECTS) || ['普通心理学', '发展心理学', '实验心理学', '现代心理与教育统计'];
+    Object.keys(kgSubs).forEach(sub => { const id = 'kg:' + sub; if (!byId[id]) { byId[id] = Object.assign(base(), { id, type: 'kg', name: sub, ref: sub, parent: KY.indexOf(sub) >= 0 ? 'group:kaoyan' : 'group:gongbian' }); d.items.push(byId[id]); } });
     const spProjs = {};
     Object.values(S.get('sportLogs', {}) || {}).forEach(arr => (arr || []).forEach(l => { if (l.project) spProjs[sportNorm(l.project)] = 1; }));
     Object.keys(spProjs).forEach(p => { const id = 'sport:' + p; if (!byId[id]) { byId[id] = Object.assign(base(), { id, type: 'sport', name: p, ref: p }); d.items.push(byId[id]); } });
@@ -170,7 +177,8 @@ const Streak = {
     d.items.forEach(it => {
       if (it.type === 'group') return;          // 组本身不动
       if (it.type === 'custom') return;          // 自定义（含 seed 的多邻国→group:english）保留 parent
-      if (PARENT[it.type]) it.parent = PARENT[it.type];
+      if (it.type === 'kg') it.parent = KY.indexOf(it.ref) >= 0 ? 'group:kaoyan' : 'group:gongbian';
+      else if (PARENT[it.type]) it.parent = PARENT[it.type];
     });
     // v363 迁移：旧 section 级休息数组(sportRest/kgRest/workRest) → 各 streak item 的 per-item rest；迁移后清空旧数组
     ['sportRest', 'kgRest', 'workRest'].forEach(function (secKey) {

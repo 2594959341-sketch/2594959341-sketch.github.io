@@ -2,6 +2,10 @@
 const KG = {
   // 科目列表（v282 前这里被误用成「错题题型」，现拆分：SUBJECTS=科目，QS_BY_SUBJ=各科目下的细分题型）
   SUBJECTS: ['言语', '判断', '数量', '常识', '申论', '综合应用能力', '时政', '面试', '策略'],
+  // v460 考研专业课（心理学学硕）；无数学，政治/英语暂不加（英语在「成长」板块学）
+  KAOYAN_SUBJECTS: ['普通心理学', '发展心理学', '实验心理学', '现代心理与教育统计'],
+  TRACKS: { gongbian: '考公考编', kaoyan: '考研' },
+  trackOf(subject) { return (this.KAOYAN_SUBJECTS.indexOf(String(subject || '').trim()) >= 0) ? 'kaoyan' : 'gongbian'; },
   get QTYPES() { return this.SUBJECTS; },
   QS_BY_SUBJ: {
     '言语': ['中心理解', '逻辑填空', '语句填空', '语句排序', '标题填入', '细节判断', '词句理解', '接语选择'],
@@ -29,7 +33,7 @@ const KG = {
   renderWrong(wrap, count, prev, subj) { count = Math.max(0, count | 0); let h = ''; for (let i = 0; i < count; i++) { const sel = (prev && prev[i] && prev[i].type) || ''; h += `<div class="form-row"><label>错的第${i + 1}题 题型</label><select class="klWrongType">${this.qWrongOpts(sel, subj)}</select></div>`; } wrap.innerHTML = h; },
   readWrong(wrap, subj) { if (!wrap) return []; const a = []; wrap.querySelectorAll('.klWrongType').forEach(s => { if (s.value) a.push({ type: s.value, subj: subj || '' }); }); return a; },
   normSubject(s) { return (typeof kgNorm === 'function') ? kgNorm(s) : (s || '').trim(); },
-  tab: 'sz',
+  tab: 'log',
   interviewBank: [
     { q: '你负责组织一次社区反诈宣传活动，但报名人数很少，你怎么办？', a: '思路：①分析原因（时间冲突/宣传不到位/形式没吸引力）②针对性补救（联合物业/学校，改线上线下结合，加互动环节）③活动后总结经验形成机制。答题框架：帽子(表态)→分析→对策→总结。' },
     { q: '领导把同事的工作失误算在你头上并批评了你，你怎么办？', a: '思路：①摆正心态不当场顶撞 ②事后主动沟通说明情况，但重点放在「如何补救工作」而非「分清责任」③反思自己是否有可改进处 ④不影响与同事、领导关系。考察：情绪稳定+大局观。' },
@@ -50,7 +54,8 @@ const KG = {
   },
 
   kaogongNavHTML() {
-    const items = [['log', '备考打卡'], ['sz', '每日时政'], ['news', '报考资讯'], ['plan', '备考规划']];
+    // v460：删除「每日时政」「备考规划」入口（旧数据保留在存储里，随时可恢复）
+    const items = [['log', '备考打卡'], ['news', '报考资讯']];
     return `<div class="subnav">${items.map(([k, l]) => `<button class="${this.tab === k ? 'on' : ''}" data-ksub="${k}">${l}</button>`).join('')}</div>`;
   },
   bindKgNav(root) {
@@ -246,7 +251,7 @@ const KG = {
         <div class="card" style="text-align:center;margin:0"><div class="stat-num">${(logs[todayStr()] || []).reduce((s, l) => s + l.minutes, 0)}</div><div class="stat-lab">今日学习分钟</div></div>
       </div>
       <div class="card"><h3>今天学了什么 <span style="margin-left:auto;display:flex;align-items:center;gap:4px"><button class="icon-btn" id="kgLogAdd" title="打卡">${icon('plus',16)}</button><button class="icon-btn" id="kgRestBtn" title="${todayIsRest ? '取消今日休息' : '今日休息'}（长按日历里那一天可补记）" style="${todayIsRest ? 'color:#e74c3c' : ''}">${icon(todayIsRest ? 'sun' : 'moon',16)}</button></span></h3>
-        ${(logs[todayStr()] || []).map(l => `<div class="list-row" data-kglog="${l.id}"><span class="tag">${esc(KG.normSubject(l.subject))}</span><span class="tag" style="background:#eef">${esc(l.mode || '网课')}</span><div style="flex:1">${esc(l.content)}${l.progress ? `<div class="muted">学到：${esc(l.progress)}</div>` : ''}${l.mode === '刷题' && l.qTotal ? `<div class="muted">刷题 ${l.qTotal} 题 · 正确率 ${accOf(l)}%</div>` : ''}</div><span class="muted">${l.minutes}min</span><button class="del" data-kgdel="${l.id}" title="删除">✕</button></div>`).join('') || '<div class="empty">今天还没打卡，学完一节课就来记一笔</div>'}
+        ${(logs[todayStr()] || []).map(l => `<div class="list-row" data-kglog="${l.id}"><span class="tag">${esc(KG.TRACKS[l.track || KG.trackOf(l.subject)] || '考公考编')}·${esc(KG.normSubject(l.subject))}</span><span class="tag" style="background:#eef">${esc(l.mode || '网课')}</span><div style="flex:1">${esc(l.content)}${l.progress ? `<div class="muted">学到：${esc(l.progress)}</div>` : ''}${l.mode === '刷题' && l.qTotal ? `<div class="muted">刷题 ${l.qTotal} 题 · 正确率 ${accOf(l)}%</div>` : ''}</div><span class="muted">${l.minutes}min</span><button class="del" data-kgdel="${l.id}" title="删除">✕</button></div>`).join('') || '<div class="empty">今天还没打卡，学完一节课就来记一笔</div>'}
         ${warnSubs.length ? `<div class="banner warn" style="margin:0 0 12px">${icon('bulb',16)} 刷题量够但准确率偏低（<50%）：建议回看对应网课提分 —— ${warnSubs.join('、')}</div>` : ''}
         <h3 class="section-gap" style="display:flex;align-items:center;gap:6px">各科累计投入 <button class="icon-btn" id="kgWrongBank" title="错题库" style="margin-left:auto">${icon('book',16)}</button></h3>
         ${Object.keys(bySub).length ? svgBars(Object.values(bySub).map(m => Math.round(m / 60 * 10) / 10), Object.keys(bySub)) : '<div class="empty">暂无数据</div>'}
@@ -297,6 +302,7 @@ const KG = {
     renderHeatmap(kgHmEl, countMap);
     box.querySelector('#kgLogAdd').onclick = () => {
       openModal(`<button class="close-x" onclick="closeModal()">×</button><h3>${icon('check',18)} 学习打卡</h3>
+        <div class="form-row"><label>学习方向</label><select id="klTrack"><option value="gongbian">考公考编</option><option value="kaoyan">考研</option></select></div>
         <div class="form-row"><label>科目</label><select id="klSub"><option>言语</option><option>判断</option><option>数量</option><option>常识</option><option>申论</option><option>综合应用能力</option><option>时政</option><option>面试</option><option>策略</option></select></div>
         <div class="form-row"><label>学习方式</label><select id="klMode"><option value="网课">网课</option><option value="刷题">刷题</option><option value="背知识点">背知识点</option></select></div>
         <div class="form-row" id="klConWrap"><label>学了什么</label><input id="klCon" placeholder="例如：欣说言语 第3课 中心理解题"></div>
@@ -311,7 +317,15 @@ const KG = {
         <button class="btn" id="klOk" style="width:100%">打卡</button>`);
       const klModeEl = document.getElementById('klMode');
       const klSubEl = document.getElementById('klSub');
+      const klTrackEl = document.getElementById('klTrack');
       const curSub = () => (klSubEl ? klSubEl.value : '言语');
+      const fillSubs = () => {
+        if (!klSubEl || !klTrackEl) return;
+        const arr = klTrackEl.value === 'kaoyan' ? KG.KAOYAN_SUBJECTS : KG.SUBJECTS;
+        klSubEl.innerHTML = arr.map(s => '<option>' + s + '</option>').join('');
+      };
+      if (klTrackEl) klTrackEl.onchange = fillSubs;
+      fillSubs();
       if (klModeEl) klModeEl.onchange = () => { const quiz = document.getElementById('klQuizWrap'); const prog = document.getElementById('klProgWrap'); const wrong = document.getElementById('klWrongWrap'); const conWrap = document.getElementById('klConWrap'); if (quiz) quiz.style.display = klModeEl.value === '刷题' ? '' : 'none'; if (prog) prog.style.display = klModeEl.value === '刷题' ? 'none' : ''; if (conWrap) conWrap.style.display = klModeEl.value === '刷题' ? 'none' : ''; if (wrong) KG.renderWrong(wrong, klModeEl.value === '刷题' ? Math.max(0, (Number(document.getElementById('klQ').value) || 0) - (Number(document.getElementById('klC').value) || 0)) : 0, [], curSub()); };
       const klQEl = document.getElementById('klQ'), klCEl = document.getElementById('klC');
       const reRenderWrong = () => { const wrong = document.getElementById('klWrongWrap'); if (wrong) KG.renderWrong(wrong, Math.max(0, (Number(klQEl.value) || 0) - (Number(klCEl.value) || 0)), KG.readWrong(wrong, curSub()), curSub()); };
@@ -322,6 +336,7 @@ const KG = {
       if (klSubEl) klSubEl.onchange = onSubChange;
       document.getElementById('klOk').onclick = () => {
         const kgSub = document.getElementById('klSub').value;
+        const kgTrack = (document.getElementById('klTrack') || {}).value || KG.trackOf(kgSub);
         const kgMode = document.getElementById('klMode').value;
         const kgQ = kgMode === '刷题' ? (Number(document.getElementById('klQ').value) || 0) : 0;
         const conRaw = document.getElementById('klCon').value.trim();
@@ -335,9 +350,9 @@ const KG = {
         if (kgC > kgQ) return toast('对的题数不能超过刷的总题数哦～');
         const kgWrong = kgMode === '刷题' ? KG.readWrong(document.getElementById('klWrongWrap'), kgSub) : [];
         const cid = uid();
-        lg[todayStr()].push({ id: cid, srcId: cid, subject: kgSub, mode: kgMode, content: con, progress: kgProg, minutes: kgMin, qTotal: kgQ, qCorrect: kgC, qWrongTypes: kgWrong.length ? kgWrong : undefined, planId: document.getElementById('klPlan').value, time: new Date().toTimeString().slice(0, 5) });
+        lg[todayStr()].push({ id: cid, srcId: cid, track: kgTrack, subject: kgSub, mode: kgMode, content: con, progress: kgProg, minutes: kgMin, qTotal: kgQ, qCorrect: kgC, qWrongTypes: kgWrong.length ? kgWrong : undefined, planId: document.getElementById('klPlan').value, time: new Date().toTimeString().slice(0, 5) });
         S.set('kgLogs', lg); closeModal();
-        const extra = { '科目': kgSub, '方式': kgMode, '内容': con, '时长': kgMin + '分钟' };
+        const extra = { '方向': KG.TRACKS[kgTrack], '科目': kgSub, '方式': kgMode, '内容': con, '时长': kgMin + '分钟' };
         if ((kgMode === '网课' || kgMode === '背知识点') && kgProg) extra['学到哪里'] = kgProg;
         if (kgMode === '刷题') { const acc = kgQ > 0 ? Math.round(kgC / kgQ * 100) : 0; extra['做题'] = kgQ + ' 题'; extra['对题'] = kgC + ' 道'; extra['正确率'] = acc + '%'; extra['错题题型'] = kgWrong.map(x => x.type).join('、') || '-'; }
         if (window.Daily) window.Daily.autoFromColumn('kaogong:study', todayStr(), con, null, extra, cid);
@@ -457,7 +472,8 @@ const KG = {
     const bySub = {};
     Object.values(logs).forEach(arr => (arr || []).forEach(l => {
       if (l.mode !== '刷题') return;
-      const sub = KG.normSubject(l.subject);
+      const track = l.track || KG.trackOf(l.subject);
+      const sub = (KG.TRACKS[track] || '考公考编') + '·' + KG.normSubject(l.subject);
       if (!bySub[sub]) bySub[sub] = { qTotal: 0, qCorrect: 0, wrong: {} };
       const tot = l.qTotal || 0;
       const cor = (l.qCorrect != null) ? l.qCorrect : (tot - (l.qWrong || 0));
@@ -493,7 +509,7 @@ const KG = {
     };
     const chips = ['全部'].concat(subs).map(s => '<button class="wb-chip ' + (s === scope ? 'on' : '') + '" data-wb="' + esc(s) + '">' + esc(s) + '</button>').join('');
     openModal('<button class="close-x" onclick="closeModal()">×</button><h3>' + icon('book', 18) + ' 错题库</h3>'
-      + '<div class="muted" style="margin-bottom:10px;font-size:12px">收录所有「刷题」打卡记录的错题题型，按科目归集；点上方切换「全部」或单科。准确率 = 做对题数 ÷ 刷题总数。</div>'
+      + '<div class="muted" style="margin-bottom:10px;font-size:12px">收录所有「刷题」打卡记录的错题题型；考公考编与考研分开归集，互不混淆。点上方切换「全部」或单科。准确率 = 做对题数 ÷ 刷题总数。</div>'
       + '<div class="wb-chips">' + chips + '</div>'
       + '<div id="wbBody"></div>');
     document.querySelectorAll('[data-wb]').forEach(b => b.onclick = () => { scope = b.dataset.wb; document.querySelectorAll('.wb-chip').forEach(x => x.classList.remove('on')); b.classList.add('on'); paint(); });

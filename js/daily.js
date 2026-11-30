@@ -489,7 +489,7 @@ const Daily = {
         const kmode = (extra && extra.mode) || '网课';
         const kqt = (extra && extra.qTotal != null) ? extra.qTotal : 0;
         const kqc = (extra && extra.qCorrect != null) ? extra.qCorrect : 0;
-        logs[date].push({ id: uid(), subject: km, content: title, mode: kmode, progress: (extra && (extra.where != null ? extra.where : extra.progress)) || '', minutes: (extra && extra.minutes != null) ? extra.minutes : 25, qTotal: kqt, qCorrect: kqc, qWrongTypes: (extra && extra.qWrongTypes) || undefined, time: this._nowHM(), autoGen: true, srcId: srcId || undefined });
+        logs[date].push({ id: uid(), track: (extra && extra.track) || (window.KG && window.KG.trackOf ? window.KG.trackOf(km) : 'gongbian'), subject: km, content: title, mode: kmode, progress: (extra && (extra.where != null ? extra.where : extra.progress)) || '', minutes: (extra && extra.minutes != null) ? extra.minutes : 25, qTotal: kqt, qCorrect: kqc, qWrongTypes: (extra && extra.qWrongTypes) || undefined, time: this._nowHM(), autoGen: true, srcId: srcId || undefined });
         S.set('kgLogs', logs);
       } else if (mod === 'work') {
         if (sub === 'write') {
@@ -601,6 +601,7 @@ const Daily = {
     if (t.qCorrect != null) e.qCorrect = t.qCorrect;
     if (t.qWrongTypes != null) e.qWrongTypes = t.qWrongTypes;
     if (t.kgSubject) e.subject = t.kgSubject;         // v282：刷题时改过科目则同步，避免日志科目与错题科目不一致
+    e.track = (window.KG && window.KG.trackOf) ? window.KG.trackOf(e.subject || '言语') : 'gongbian'; // v460
     return e;
   },
   // 删除每日计划任务时，同步删除其自动写入关联专栏的记录（按 srcId 匹配）
@@ -1301,7 +1302,7 @@ const Daily = {
   // 学习任务（cat=kaogong）完成任务/移到明天前，必须先填实际学习时长；其余任务直接继续
   // 刷题错题题型（v282 修订）：题型按「科目」细分（言语→中心理解/逻辑填空…，判断→图形推理…），
   // 不再拿科目当题型；按错题数 N 动态渲染 N 个下拉；换科目清空已选（不同科目题型不同）。
-  _kgSubjects() { return (window.KG && window.KG.SUBJECTS) || ['言语', '判断', '数量', '常识', '申论', '综合应用能力', '时政', '面试', '策略']; },
+  _kgSubjects() { const G = window.KG; return (G ? (G.SUBJECTS || []).concat(G.KAOYAN_SUBJECTS || []) : ['言语', '判断', '数量', '常识', '申论', '综合应用能力', '时政', '面试', '策略']); },
   _kgQTypes(subj) { return (window.KG && window.KG.subjQTypes) ? window.KG.subjQTypes(subj) : []; },
   _taskSubject(t) { return (t && (t.kgSubject || (t.extra && t.extra.subject))) || ''; },
   _qtWrongOpts(sel, subj) { return '<option value="">错题题型</option>' + this._kgQTypes(subj).map(tp => `<option ${tp === sel ? 'selected' : ''}>${tp}</option>`).join(''); },
