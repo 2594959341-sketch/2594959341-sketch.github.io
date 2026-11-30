@@ -276,6 +276,10 @@ function annualHolidaySet(fromStr, toStr) {
 var SICK_KEY = 'sickLeave';
 function sickArr() { return S.get(SICK_KEY, []) || []; }
 function isSickLeave(dateStr) { return sickArr().indexOf(dateStr) >= 0; }
+/* ---- 年假（v458）：设置页一按连休 15 天，全局所有板块、不占每周2天/每月8天额度，等同病假/月经假 ---- */
+var ANNUAL_LEAVE_KEY = 'annualLeave';
+function annualLeaveArr() { return S.get(ANNUAL_LEAVE_KEY, []) || []; }
+function isAnnualLeave(dateStr) { return annualLeaveArr().indexOf(dateStr) >= 0; }
 function sickSetInRange(fromStr, toStr) {
   var arr = sickArr(), s = new Set();
   for (var i = 0; i < arr.length; i++) { var d = arr[i]; if (d >= fromStr && d <= toStr) s.add(d); }
@@ -354,6 +358,7 @@ function clearDailyForSick(dateStr) {
 // 日期 → 假期配色类（优先级：病假 > 生日 > 纪念日；返回 '' 表示无假期，沿用普通休息/月经假配色）
 // ⚠️ 返回值带前导空格：调用点直接拼进 class 字符串（v339 曾因缺空格拼出 cal-cellcal-birth，两类名同时失效致格子消失）
 function dayHolidayClass(ds, mod) {
+  if (isAnnualLeave(ds)) return ' cal-annual';
   if (isSickLeave(ds)) return ' cal-sick';
   var t = annualHolidayType(ds);
   if (t === 'birth') return ' cal-birth';
@@ -596,7 +601,7 @@ var TXT_KEY_NAMES = {
   transcribe:'转写记录', ideas:'灵感/idea', recharge:'充电记录', funLogs:'娱乐记录',
   mumu_goals:'目标（年/月/周/日）', mumu_streak:'火花数据', taskLoad:'任务精力设置',
   loadCap:'每日精力上限', name:'用户名', mumu_bbdc:'不背单词记录', mumu_tantan:'炭炭记录',
-  menstrualRest:'月经假日期', sickLeave:'病假日期', examDates:'考试日',
+  menstrualRest:'月经假日期', sickLeave:'病假日期', examDates:'考试日', annualLeave:'年假日期',
   workRest:'创作休息日', sportRest:'运动休息日', kgRest:'备考休息日',
   mumu_skillLogs:'技能打卡', growthAreas:'成长领域', mumu_skillLevels:'技能等级',
   countdownHidden:'隐藏的倒计时', migratedNovelsV188:'小说迁移标记',
@@ -649,6 +654,7 @@ function _txtTaskDone(t, date) {
   var D = (typeof window !== 'undefined' && window.Daily) ? window.Daily : null;
   try {
     if (t.abandoned) return '已放弃';
+    if (typeof isAnnualLeave === 'function' && isAnnualLeave(date)) return '年假';
     if (typeof isSickLeave === 'function' && isSickLeave(date)) return '病假';
     if (typeof isMenstrualRest === 'function' && isMenstrualRest(date)) return '月经假';
     if (t.rest && t.rest[date]) return '今日休息';

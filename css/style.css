@@ -136,6 +136,12 @@ textarea{resize:vertical}
 .task-item.pass .tt{color:#7f8fa6}
 .t-dot.pass{background:var(--light);border-color:#7f8fa6;color:#7f8fa6}
 .pass-badge{font-size:11px;background:#eef1f5;color:#7f8fa6;border:1px solid #dde3ea;padding:1px 6px;border-radius:4px;margin-left:6px;font-weight:600;vertical-align:middle}
+/* v458 完成任务时的「标准 / 保底」选择 */
+.cm-mode{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:6px 0 10px;padding:8px 10px;border:1px solid var(--line,#eee);border-radius:10px;background:var(--card,#fff)}
+.cm-mode>span{font-size:13px;font-weight:600;color:var(--ink,#333)}
+.cm-mode label{font-size:13px;color:var(--ink,#333);display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.cm-mode input{accent-color:#2e8b57}
+.cm-mode-tip{flex-basis:100%;font-size:11px;color:var(--sub,#888);line-height:1.5}
 .cal-cell.pass{background:#eef1f5;border-color:#dde3ea}
 .cal-cell.pass .d{color:#7f8fa6}
 .cal-cell.pass .dots .dot{background:#7f8fa6}
@@ -1403,6 +1409,11 @@ details[open] > summary .car{transform:rotate(180deg)}
 .stk-day.birth .mk{color:#7a5c14}
 .stk-day.anni{background:#D3C2EA;border-color:#c2b0dd}
 .stk-day.anni .mk{color:#4d3a6b}
+/* v458 保底完成=马卡龙薄荷青；年假=马卡龙珊瑚 */
+.stk-day.minimum{background:#A8E6DC;border-color:#8FD8CC}
+.stk-day.minimum .mk{color:#2F7A70;font-weight:700}
+.stk-day.annual{background:#FFC9B9;border-color:#f2b09a}
+.stk-day.annual .mk{color:#8a4a35;font-weight:700}
 .stk-day.exam{background:#F1948A;border-color:#e07f76}
 .stk-day.exam .mk{color:#fff}
 /* 频率页：一个事件一个独立方块，方块内是当月按日期排序的小方格 */
@@ -1555,6 +1566,7 @@ details[open] > summary .car{transform:rotate(180deg)}
 .novel-arc-lab{font-size:11px;color:var(--sub);margin-top:6px;line-height:1.3}
 /* 病假 / 生日 / 纪念日 专属马卡龙色（与普通休息薄荷绿、月经假粉区分） */
 .cal-sick{background:#A8CFE6}
+.cal-annual{background:#FFC9B9}
 .cal-birth{background:#F6D98A}
 .cal-anni{background:#D3C2EA}
 /* v382：考试日专属色（珊瑚红；区别于病假蓝/生日黄/纪念日紫/休息绿/月经粉/补签杏） */
@@ -1575,6 +1587,7 @@ details[open] > summary .car{transform:rotate(180deg)}
 .cal-mens{background:#FFB7C5}
 /* v341：「今天」恰逢假期时背景被 .cal-cell.today 的 var(--light) 盖掉（today 优先级更高），此处以更高优先级夺回 */
 .cal-cell.today.cal-sick{background:#A8CFE6;box-shadow:0 0 0 2px #111 inset}
+.cal-cell.today.cal-annual{background:#FFC9B9;box-shadow:0 0 0 2px #111 inset}
 .cal-cell.today.cal-birth{background:#F6D98A;box-shadow:0 0 0 2px #111 inset}
 .cal-cell.today.cal-anni{background:#D3C2EA;box-shadow:0 0 0 2px #111 inset}
 .cal-cell.today.cal-exam{background:#F1948A;box-shadow:0 0 0 2px #111 inset}

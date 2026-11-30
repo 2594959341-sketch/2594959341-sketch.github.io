@@ -28,6 +28,8 @@ const Streak = {
 
   // 某天是否「真实打卡」（按项目类型反查现有日志）
   isDone(item, date) {
+    // v458：保底完成续火但不计数——专栏有记录，连续天数只认标准完成
+    if (item.minimum && item.minimum[date]) return false;
     // 空数组不算打卡（!![] 为 true，必须判长度）
     if (item.type === 'work') {
       if (item.sub === 'write') return (S.get('writeLogs', {})[date] || []).length > 0;
@@ -50,11 +52,12 @@ const Streak = {
   // 是否覆盖（真实打卡 / 休息日 / 补签日都算续上；休息日含每日计划里的运动/备考休息日）
   covered(item, date) {
     if (item.type === 'group') return this.groupCovered(item, date); // 上级火花（v437）：板块内所有在用子项当天都覆盖才算重叠续上
+    if (typeof isAnnualLeave === 'function' && isAnnualLeave(date)) return true; // v458 年假：全局保护所有板块
     if (isSickLeave(date)) return true; // 病假：保护所有板块续火花，等同月经假/年度假期
     if (isAnnualHoliday(date)) return true; // 年度固定假期（生日/纪念日）：全局保护所有板块续火花，等同月经假
     if ((S.get('menstrualRest', []) || []).indexOf(date) >= 0) return true; // 月经假：保护所有板块续火花
     if (item.type === 'kg' && typeof isExamDay === 'function' && isExamDay(date)) return true; // 考试日：保护备考板块续火花（不要求打卡也不中断）
-    return this.isDone(item, date) || !!(item.rest && item.rest[date]) || !!(item.madeup && item.madeup[date]);
+    return this.isDone(item, date) || !!(item.minimum && item.minimum[date]) || !!(item.rest && item.rest[date]) || !!(item.madeup && item.madeup[date]);
   },
 
   // v386 层级辅助：上级组与子项的递归关系
@@ -314,7 +317,7 @@ const Streak = {
     Object.keys(data).forEach(dt => { const v = data[dt]; if (v && (v.time > 0 || v.talk > 0 || v.review > 0 || v._seed)) it.done[dt] = 1; });
     this.save(d);
   },
-  // 休息日规则（按项目维度）：一周 <=1、一月 <=4
+  // 休息日规则（按项目维度）：v458 一周 <=2、一月 <=8
   restCanAdd(item, date) {
     const wk = mondayOf(date);
     const ym = date.slice(0, 7);
@@ -327,8 +330,8 @@ const Streak = {
       if (d.slice(0, 7) === ym) moN++;
       if (mondayOf(d) === wk) wkN++;
     });
-    if (wkN >= 1) return false;
-    if (moN >= 4) return false;
+    if (wkN >= 2) return false; // v458：一周双休
+    if (moN >= 8) return false; // v458：月上限配合双休放宽到 8
     return true;
   },
 
@@ -462,14 +465,16 @@ const Streak = {
       const ahRaw = annualHolidayType(ds);
       const ah = (!sick && (ahRaw === 'birth' || ahRaw === 'anni')) ? ahRaw : null;
       const rest = !!(item.rest && item.rest[ds]) || catRest(ds);
+      const annual = typeof isAnnualLeave === 'function' && isAnnualLeave(ds);
+      const minimum = !!(item.minimum && item.minimum[ds]);
       const mu = !!(item.madeup && item.madeup[ds]);
       // 考试日：仅备考(kg)板块，底层逻辑同假期（保护续火花、不要求打卡），但显示成考试日配色而非「已完成」标记
       const exam = item.type === 'kg' && typeof isExamDay === 'function' && isExamDay(ds);
       // v368：假期全员上色——月经假粉、病假蓝、生日黄、纪念日紫（原先只出文字标签不上色）
-      const cls = mu ? 'mu' : sick ? 'sick' : ah ? ah : mens ? 'mens' : exam ? 'exam' : rest ? 'rest' : done ? 'done' : 'gap';
+      const cls = mu ? 'mu' : sick ? 'sick' : ah ? ah : mens ? 'mens' : exam ? 'exam' : annual ? 'annual' : rest ? 'rest' : minimum ? 'minimum' : done ? 'done' : 'gap';
       const cell = document.createElement('div');
       cell.className = 'stk-day ' + cls;
-      const lab = mu ? '补' : sick ? '病' : ah === 'birth' ? '诞' : ah === 'anni' ? '念' : mens ? '经' : exam ? '考' : rest ? '休' : done ? '✓' : '';
+      const lab = mu ? '补' : sick ? '病' : ah === 'birth' ? '诞' : ah === 'anni' ? '念' : mens ? '经' : exam ? '考' : annual ? '年' : rest ? '休' : minimum ? '保' : done ? '✓' : '';
       cell.innerHTML = `<span class="d">${dd}</span>${lab ? '<span class="mk">' + lab + '</span>' : ''}`;
       cell.onclick = () => this.toggleDay(item, ds, cls, box);
       grid.appendChild(cell);

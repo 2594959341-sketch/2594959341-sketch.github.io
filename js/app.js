@@ -1,5 +1,5 @@
 /* ============ 首页 + 导航 ============ */
-window.APP_VER = 'mumu-v457'; // 当前前端版本（设置页可见，用于确认是否加载到最新代码）
+window.APP_VER = 'mumu-v458'; // 当前前端版本（设置页可见，用于确认是否加载到最新代码）
 const SR_LINKS = [
   { v: 'sport', n: '运动（任意跟练）' },
   { v: 'sport:', n: '运动（具体项目，选后填名）' },
@@ -643,8 +643,8 @@ const App = {
           <div class="setting-actions"><button class="btn sm" id="btnExamDay">登记</button></div>
         </div>
         <div class="setting-row">
-          <div><div class="setting-label">${icon('moon',16)} 今日低谷</div><div class="setting-desc" style="font-size:11px">非常低落、什么都不想做的时候用：写一篇不少于 500 字的低谷日记（记录并分析现在的状态），今天所有未完成任务全部「放过」——火花照常不断、不占休息额度，日记存进复盘的日记归档</div></div>
-          <div class="setting-actions"><button class="btn sm" id="btnValley">进入低谷</button></div>
+          <div><div class="setting-label">${icon('sun',16)} 请年假</div><div class="setting-desc" style="font-size:11px">一按从今天起连休 15 天，全部板块火花照常续上，不占每周 2 天 / 每月 8 天休息额度；假期里想做任务照样记完成</div></div>
+          <div class="setting-actions"><button class="btn sm" id="btnAnnualLeave">请年假</button></div>
         </div>
       </div>`;
     const btnExport = root.querySelector('#btnExport');
@@ -772,8 +772,17 @@ const App = {
     if (btnMensLeave) btnMensLeave.onclick = () => { if (window.openMensLeaveDialog) openMensLeaveDialog(root); };
     const btnExamDay = root.querySelector('#btnExamDay');
     if (btnExamDay) btnExamDay.onclick = () => { if (window.openExamDayDialog) openExamDayDialog(root); };
-    const btnValley = root.querySelector('#btnValley');
-    if (btnValley) btnValley.onclick = () => { if (window.Daily && Daily.lowValleyToday) Daily.lowValleyToday(); };
+    const btnAnnualLeave = root.querySelector('#btnAnnualLeave');
+    if (btnAnnualLeave) btnAnnualLeave.onclick = () => {
+      if (!confirm('从今天起连休 15 天？全部板块火花照常续上，假期里也可以照常完成任务。')) return;
+      const arr = S.get('annualLeave', []) || [];
+      const today = todayStr();
+      let added = 0;
+      for (let i = 0; i < 15; i++) { const dt = addDays(today, i); if (arr.indexOf(dt) < 0) { arr.push(dt); added++; } }
+      S.set('annualLeave', arr);
+      toast(added ? ('年假已登记 ' + added + ' 天，好好休息 🌴') : '这 15 天已经请过年假啦');
+      this.renderSettings(root);
+    };
   },
   async openTextExport(rangeDays) {
     const days = rangeDays || 0;

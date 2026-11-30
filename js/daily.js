@@ -1238,12 +1238,12 @@ const Daily = {
     const byLink = (linked && !this.isDone(t)) || t.autoGen;
     const total = t.steps.length, dn = t.steps.filter(s => s.done).length;
     const open = !!this._openTasks[t.id];
-    const cls = [done ? 'done' : '', t.abandoned ? 'abandoned' : '', t.moved ? 'moved' : '', (t.restDay || holiday) ? 'rest' : '', t.passToday && !done ? 'pass' : '', open ? 'open' : ''].filter(Boolean).join(' ');
+    const cls = [done ? 'done' : ((t.restDay || holiday) ? 'rest' : ''), t.abandoned ? 'abandoned' : '', t.moved ? 'moved' : '', t.passToday && !done ? 'pass' : '', open ? 'open' : ''].filter(Boolean).join(' ');
     let dotCls = 't-dot', dotIc = '●';
     if (t.abandoned) { dotCls += ' abandoned'; dotIc = '×'; }
     else if (t.moved) { dotCls += ' moved'; dotIc = '›'; }
-    else if (t.restDay || holiday) { dotCls += ' rest'; dotIc = '休'; }
     else if (done) { dotCls += ' done'; dotIc = '✓'; }
+    else if (t.restDay || holiday) { dotCls += ' rest'; dotIc = '休'; }
     else if (t.passToday) { dotCls += ' pass'; dotIc = '过'; }
     const active = !done && !t.moved && !t.abandoned;
     const stepsHTML = t.steps.map(s => `<div class="step-row ${s.done ? 'done' : ''}" data-lp>
@@ -1256,7 +1256,7 @@ const Daily = {
     return `<div class="task-item ${cls}" data-task="${t.id}">
         <button class="${dotCls}" data-dot ${active ? '' : 'disabled'} title="${active ? '点击：完成 / 移到明天 / 无法完成' : ''}">${dotIc}</button>
         <span class="tt">${catTag ? `<span class="task-cat-tag">${catTag}</span>` : ''}${esc(t.title)}${goalTag}${t.cat === 'kaogong' && t.studyType ? `<span class="task-study-tag">${esc(t.studyType)}</span>` : ''}</span>
-        ${(t.restDay || holiday) ? '<span class="rest-badge">休息</span>' : ''}
+        ${(!done && (t.restDay || holiday)) ? '<span class="rest-badge">休息</span>' : ''}
         ${t.passToday ? '<span class="pass-badge">放过</span>' : ''}
         ${reorder && !done ? `<span class="drag-handle" data-drag="${t.id}" title="按住拖动排序"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="5" y1="7" x2="19" y2="7"/><line x1="5" y1="12" x2="19" y2="12"/><line x1="5" y1="17" x2="19" y2="17"/></svg></span>` : ''}
         ${total ? `<span class="prog">${dn}/${total}</span>` : ''}
@@ -1279,7 +1279,7 @@ const Daily = {
     const r = dot.getBoundingClientRect();
     const menu = document.createElement('div');
     menu.className = 'dot-menu';
-    let menuHTML = '<button data-act="done">完成任务</button><button data-act="move">移到明天</button><button data-act="give">✕ 无法完成</button><button data-act="pass">' + (t.passToday ? '取消今日放过' : '今日放过') + '</button>';
+    let menuHTML = '<button data-act="done">完成任务</button><button data-act="move">移到明天</button><button data-act="give">✕ 无法完成</button>';
     menuHTML += '<button data-act="rest">' + (t.restDay ? '取消今日休息' : '今日休息') + '</button>';
     menu.innerHTML = menuHTML;
     menu.style.position = 'fixed';
@@ -1296,8 +1296,6 @@ const Daily = {
     menu.querySelector('[data-act=give]').onclick = e => { e.stopPropagation(); close(); this.promptAbandon(this.cur, t.id); };
     const restBtn = menu.querySelector('[data-act=rest]');
     if (restBtn) restBtn.onclick = e => { e.stopPropagation(); close(); this.restDay(this.cur, t.id, !!t.restDay); };
-    const passBtn = menu.querySelector('[data-act=pass]');
-    if (passBtn) passBtn.onclick = e => { e.stopPropagation(); close(); this.passToday(this.cur, t.id, !!t.passToday); };
   },
 
   // 学习任务（cat=kaogong）完成任务/移到明天前，必须先填实际学习时长；其余任务直接继续
@@ -1336,6 +1334,7 @@ const Daily = {
       <div class="form-row"><label>刷了几道题</label><input id="actQuizTotal" type="number" value="${qdef}" placeholder="如实填，比如 30"></div>
       <div class="form-row"><label>对了几道</label><input id="actQuizCorrect" type="number" value="${cdef}" placeholder="如：24"></div>
       <div id="wrongTypesWrap"></div>` : ''}
+      ${this._completionModeHTML()}
       <button class="btn" id="actMinOk" style="width:100%">保存并继续</button>`);
     const inp = document.getElementById('actMinInput');
     const winp = isQuiz ? null : document.getElementById('actWhereInput');
@@ -1382,6 +1381,7 @@ const Daily = {
       <div class="form-row"><label>运动程度</label><select id="sportFeelInput">
         <option value="轻松">轻松</option><option value="适中" selected>适中</option><option value="吃力">吃力</option><option value="很累">很累</option><option value="力竭">力竭</option>
       </select></div>
+      ${this._completionModeHTML()}
       <button class="btn" id="sportOk" style="width:100%">保存并继续</button>`);
     const minp = document.getElementById('sportMinInput');
     const feelp = document.getElementById('sportFeelInput');
@@ -1406,6 +1406,7 @@ const Daily = {
       <div class="muted" style="margin-bottom:10px">「${esc(t.title)}」今天学了多久？多邻国分数涨了吗？</div>
       <div class="form-row"><label>学习时长（分钟）</label><input id="engMinInput" type="number" value="${def}" placeholder="如实填，比如 30" autofocus></div>
       <div class="form-row"><label>多邻国涨了多少分</label><input id="engDeltaInput" type="number" value="0" placeholder="没涨就填 0"></div>
+      ${this._completionModeHTML()}
       <button class="btn" id="engOk" style="width:100%">保存并继续</button>`);
     const minp = document.getElementById('engMinInput');
     const deltap = document.getElementById('engDeltaInput');
@@ -1431,6 +1432,7 @@ const Daily = {
       <div class="form-row"><label>学习时长（分钟）</label><input id="bbdcMinInput" type="text" inputmode="numeric" style="direction:ltr" value="${def}" placeholder="如实填，比如 20" autofocus></div>
       <div class="form-row"><label>新学词数（没学填 0）</label><input id="bbdcLearnInput" type="text" inputmode="numeric" style="direction:ltr" value="0"></div>
       <div class="form-row"><label>复习词数（没复习填 0）</label><input id="bbdcReviewInput" type="text" inputmode="numeric" style="direction:ltr" value="0"></div>
+      ${this._completionModeHTML()}
       <button class="btn" id="bbdcOk" style="width:100%">保存并继续</button>`);
     const minp = document.getElementById('bbdcMinInput');
     const ok = () => {
@@ -1453,6 +1455,7 @@ const Daily = {
     openModal(`<button class="close-x" onclick="closeModal()">×</button><h3>${icon('globe',18)} 记录炭炭</h3>
       <div class="muted" style="margin-bottom:10px">「${esc(t.title)}」今天练了多久？</div>
       <div class="form-row"><label>练习时长（分钟）</label><input id="ttMinInput" type="text" inputmode="numeric" style="direction:ltr" value="${def}" placeholder="如实填，比如 20" autofocus></div>
+      ${this._completionModeHTML()}
       <button class="btn" id="ttOk" style="width:100%">保存并继续</button>`);
     const minp = document.getElementById('ttMinInput');
     const ok = () => {
@@ -1466,8 +1469,32 @@ const Daily = {
     document.getElementById('ttOk').onclick = ok;
     minp.onkeydown = e => { if (e.key === 'Enter') ok(); };
   },
+  // v458 完成方式选择：标准 / 保底（保底续火但不计入连续天数）
+  _completionModeHTML() {
+    if (!this._cmWithMode) return '';
+    return '<div class="cm-mode"><span>今天怎么完成的？</span>'
+      + '<label><input type="radio" name="cmMode" value="standard" checked onchange="Daily._cmMode=this.value"> 标准完成</label>'
+      + '<label><input type="radio" name="cmMode" value="minimum" onchange="Daily._cmMode=this.value"> 保底完成</label>'
+      + '<div class="cm-mode-tip">保底＝只做最低动作续火花，不计入连续天数</div></div>';
+  },
+  // v458 保底标记写入火花项：on=true 标记，false 清除
+  _markMinimum(date, t, on) {
+    const St = window.Streak; if (!St || !St.data) return;
+    const ids = (this._restTargetItems(t) || []).map(function (x) { return x.id; });
+    if (!ids.length) return;
+    const d = St.data(); let changed = false;
+    (d.items || []).forEach(function (it) {
+      if (ids.indexOf(it.id) < 0) return;
+      it.minimum = it.minimum || {};
+      if (on) { if (!it.minimum[date]) { it.minimum[date] = 1; changed = true; } }
+      else if (it.minimum[date]) { delete it.minimum[date]; changed = true; }
+    });
+    if (changed) St.save(d);
+  },
   // 统一分发：学习→实际时长+学到哪里；运动→时长+程度；英语→时长+涨分；其余→直接继续
-  requireTaskInfo(t, date, onConfirm) {
+  requireTaskInfo(t, date, onConfirm, withMode) {
+    this._cmWithMode = !!withMode;
+    this._cmMode = 'standard';
     if (t.cat === 'kaogong') return this.requireActMin(t, date, onConfirm);
     if (t.cat === 'sport') return this.requireSportInfo(t, date, onConfirm);
     if (t.cat === 'growth' && this.growthArea(t.link) === '英语') return this.requireEngInfo(t, date, onConfirm);
@@ -1476,6 +1503,13 @@ const Daily = {
     if (t.cat === 'growth' && this.growthArea(t.link) === '炭炭') return this.requireTantanInfo(t, date, onConfirm);
     if (t.cat === 'growth' && this.growthArea(t.link) === '阅读') return this.requireReadInfo(t, date, onConfirm);
     if (t.link === 'work:write') return this.requireWriteInfo(t, date, onConfirm);
+    if (withMode) {
+      openModal(`<button class="close-x" onclick="closeModal()">×</button><h3>今天怎么完成的</h3>
+        ${this._completionModeHTML()}
+        <button class="btn" id="cmOnlyOk" style="width:100%;margin-top:12px">确认完成</button>`);
+      document.getElementById('cmOnlyOk').onclick = () => { closeModal(); onConfirm(); };
+      return;
+    }
     onConfirm();
   },
   // 每日计划「写作打卡(work:write)」完成时：采集 哪本作品/写了什么/类型(构思·正文)/字数，落 writeLogs（与写作页同源，双向联动）
@@ -1489,6 +1523,7 @@ const Daily = {
       <div class="form-row"><label>写了什么</label><input id="wdContent" placeholder="例如：第三章 / 作品大纲 / 场景设定"></div>
       <div class="form-row"><label>类型</label><select id="wdKind"><option value="text">正文（计入总字数）</option><option value="plan">构思 · 设定/大纲（不计入总字数）</option></select></div>
       <div class="form-row"><label>码了多少字</label><input id="wdWords" type="number" min="0" inputmode="numeric" placeholder="如：1200" value="${esc(preWords)}"></div>
+      ${this._completionModeHTML()}
       <button class="btn" id="wdOk" style="width:100%;margin-top:12px">完成打卡</button>`);
     document.getElementById('wdOk').onclick = () => {
       const content = document.getElementById('wdContent').value.trim();
@@ -1514,6 +1549,7 @@ const Daily = {
       <div id="rdProg2"><div class="form-row"><label>读到第几页 / 第几章</label><input id="rdPages2" placeholder="例如：P120 / 第5章" value="${esc(t.readPages || '')}"></div></div>
       <div class="form-row"><label>书籍分类</label>
         <div class="rd-cat-pick" style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap">${cats.map(c => `<button class="btn sm ghost rd-cat-btn2${c.key === 'other' ? ' active' : ''}" data-cat="${c.key}" data-color="${c.color}" style="border:2px solid ${c.color};${c.key === 'other' ? `background:${c.color};color:#fff` : `background:#fff;color:${c.color}`}">${c.name}</button>`).join('')}</div></div>
+      ${this._completionModeHTML()}
       <button class="btn" id="rdOk2" style="width:100%;margin-top:12px">完成打卡</button>`);
     let cat = 'other';
     document.querySelectorAll('.rd-cat-btn2').forEach(b => b.onclick = () => {
@@ -1539,6 +1575,9 @@ const Daily = {
   completeTask(date, id) {
     const arr = this.list(date); const t = arr.find(x => x.id === id); if (!t) return;
     const finish = () => {
+      const mode = this._cmMode || 'standard';
+      t.doneMode = mode;
+      this._markMinimum(date, t, mode === 'minimum');
       if (t.steps.length) t.steps.forEach(s => { s.done = true; s.doneAt = Date.now(); });
       else t.manualDone = true;
       if (!t.doneAt) t.doneAt = Date.now();
@@ -1559,7 +1598,7 @@ const Daily = {
       this.syncGoalsFromPlan(date);
       this.render(this._root); toast('搞定一项！');
     };
-    this.requireTaskInfo(t, date, finish);
+    this.requireTaskInfo(t, date, finish, true);
   },
 
   moveTmr(date, id) {
