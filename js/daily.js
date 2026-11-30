@@ -1574,10 +1574,14 @@ const Daily = {
 
   completeTask(date, id) {
     const arr = this.list(date); const t = arr.find(x => x.id === id); if (!t) return;
+    // v459：没有关联续火花条目的任务，不需要选标准/保底（选了也没意义，只会多一步）
+    const hasSpark = (this._restTargetItems(t) || []).length > 0;
     const finish = () => {
-      const mode = this._cmMode || 'standard';
-      t.doneMode = mode;
-      this._markMinimum(date, t, mode === 'minimum');
+      if (hasSpark) {
+        const mode = this._cmMode || 'standard';
+        t.doneMode = mode;
+        this._markMinimum(date, t, mode === 'minimum');
+      }
       if (t.steps.length) t.steps.forEach(s => { s.done = true; s.doneAt = Date.now(); });
       else t.manualDone = true;
       if (!t.doneAt) t.doneAt = Date.now();
@@ -1598,7 +1602,7 @@ const Daily = {
       this.syncGoalsFromPlan(date);
       this.render(this._root); toast('搞定一项！');
     };
-    this.requireTaskInfo(t, date, finish, true);
+    this.requireTaskInfo(t, date, finish, hasSpark);
   },
 
   moveTmr(date, id) {
