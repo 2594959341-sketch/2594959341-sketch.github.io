@@ -115,7 +115,7 @@ const Daily = {
       if (examDay && (t.cat === 'kaogong' || (t.link || '').indexOf('kaogong:') === 0)) return; // 考试日：不部署备考任务
       list.push({ id: uid(), title: t.title, steps: (t.steps || []).map(s => ({ id: uid(), text: s.text, done: false })),
         manualDone: false, abandoned: false, moved: false, createdAt: Date.now(), link: t.link || '', linkApp: t.linkApp || '', cat: t.cat || this.catFromLink(t.link || ''), extra: (function(){ var e = t.extra ? Object.assign({}, t.extra) : {}; if (t.cat === 'kaogong' && !e.subject) { var s = (typeof kgSubjectFromTitle === 'function') ? kgSubjectFromTitle(t.title) : ''; if (s) e.subject = s; } return e; })(), estMin: t.estMin || 0, _tmpl: t.id,
-        taskLoad: (t.taskLoad && t.taskLoad >= 1 && t.taskLoad <= 5) ? t.taskLoad : 1, taskType: t.taskType === 'invest' ? 'invest' : 'consume', studyType: (t.studyType === '刷题' || t.studyType === '网课' || t.studyType === '背知识点') ? t.studyType : undefined });
+        taskLoad: (t.taskLoad && t.taskLoad >= 1 && t.taskLoad <= 5) ? t.taskLoad : 1, taskType: t.taskType === 'invest' ? 'invest' : 'consume', studyType: (t.studyType === '刷题' || t.studyType === '网课' || t.studyType === '背知识点' || t.studyType === '梳理框架') ? t.studyType : undefined });
       changed = true;
     });
     if (isNew) { this.applyInheritedOrder(date, list); changed = true; } // 全新一天：按昨天顺序排，免去每天重排
@@ -379,7 +379,7 @@ const Daily = {
     if (!t || !t.link) return '';
     const map = {
       'meals:b': '三餐·早餐', 'meals:l': '三餐·午餐', 'meals:d': '三餐·晚餐', 'meals:all': '三餐·任意一餐',
-      'kaogong:study': '考编·学习打卡', 'work:today': '创作·今日产出打卡'
+      'kaogong:study': '备考·学习打卡', 'work:today': '创作·今日产出打卡'
     };
     if (map[t.link]) return map[t.link];
     const [mod, sub] = t.link.split(':');
@@ -430,8 +430,8 @@ const Daily = {
     [['b', '早餐'], ['l', '午餐'], ['d', '晚餐'], ['all', '任意一餐']].forEach(([k, n]) =>
       opts.push(`<option value="meals:${k}" ${sel === 'meals:' + k ? 'selected' : ''}>${n}</option>`));
     opts.push('</optgroup>');
-    opts.push('<optgroup label="考编">');
-    opts.push(`<option value="kaogong:study" ${sel === 'kaogong:study' ? 'selected' : ''}>学习打卡</option>`);
+    opts.push('<optgroup label="备考">');
+    opts.push(`<option value="kaogong:study" ${sel === 'kaogong:study' ? 'selected' : ''}>学习打卡（考公考编 / 考研）</option>`);
     opts.push('</optgroup>');
     opts.push('<optgroup label="创作·活动规划">');
     const actsAll = (window.Work && window.Work.acts ? window.Work.acts() : []) || [];
@@ -1330,7 +1330,7 @@ const Daily = {
     openModal(`<button class="close-x" onclick="closeModal()">×</button><h3>${icon('book',18)} 记录实际学习时长</h3>
       <div class="muted" style="margin-bottom:10px">「${esc(t.title)}」今天实际学了多少分钟？</div>
       <div class="form-row"><label>实际学习时长</label><input id="actMinInput" type="number" value="${def}" placeholder="如实填，比如 75" autofocus></div>
-      ${isQuiz ? '' : `<div class="form-row"><label>学到哪里</label><input id="actWhereInput" value="${esc(wdef)}" placeholder="如：资料分析第3章 / 言语错题本"></div>`}
+      ${isQuiz ? '' : `<div class="form-row"><label>学到哪里</label><input id="actWhereInput" value="${esc(wdef)}" placeholder="如：第3章 / 错题本 / 第一章框架"></div>`}
       ${isQuiz ? `<div class="form-row"><label>科目</label><select id="actQuizSubj">${subjOpts}</select></div>
       <div class="form-row"><label>刷了几道题</label><input id="actQuizTotal" type="number" value="${qdef}" placeholder="如实填，比如 30"></div>
       <div class="form-row"><label>对了几道</label><input id="actQuizCorrect" type="number" value="${cdef}" placeholder="如：24"></div>
@@ -1478,10 +1478,19 @@ const Daily = {
       + '<label><input type="radio" name="cmMode" value="minimum" onchange="Daily._cmMode=this.value"> 保底完成</label>'
       + '<div class="cm-mode-tip">保底＝只做最低动作续火花，不计入连续天数</div></div>';
   },
+  // v461：完成/保底只针对任务自己的科目，避免一条考研任务把所有考编科目也标成保底
+  _sparkTargetItems(t) {
+    if (!t || t.cat !== 'kaogong') return this._restTargetItems(t);
+    const St = window.Streak; if (!St || !St.data) return [];
+    const subj = (this._taskSubject(t) || '').trim();
+    if (!subj) return (St.data().items || []).filter(x => x.type === 'kg'); // 老的无科目备考任务：沿用全板块口径
+    const norm = (typeof kgNorm === 'function') ? kgNorm(subj) : subj;
+    return (St.data().items || []).filter(x => x.type === 'kg' && ((typeof kgNorm === 'function' ? kgNorm(x.ref) : x.ref) === norm));
+  },
   // v458 保底标记写入火花项：on=true 标记，false 清除
   _markMinimum(date, t, on) {
     const St = window.Streak; if (!St || !St.data) return;
-    const ids = (this._restTargetItems(t) || []).map(function (x) { return x.id; });
+    const ids = (this._sparkTargetItems(t) || []).map(function (x) { return x.id; });
     if (!ids.length) return;
     const d = St.data(); let changed = false;
     (d.items || []).forEach(function (it) {
@@ -2067,6 +2076,35 @@ const Daily = {
     if (actEl) actEl.onchange = paint;
     paint();
   },
+  // v461：备考任务的方向/科目选择（考公考编 vs 考研），新建/编辑共用
+  kgFieldsHTML(track, subj, prefix) {
+    const p = prefix || 'np';
+    const G = window.KG;
+    const T = (G && G.TRACKS) || { gongbian: '考公考编', kaoyan: '考研' };
+    const tr = track || ((G && G.trackOf) ? G.trackOf(subj || '言语') : 'gongbian');
+    const list = G ? ((tr === 'kaoyan') ? (G.KAOYAN_SUBJECTS || []) : (G.SUBJECTS || [])) : [];
+    const cur = subj || (list[0] || '言语');
+    const subjList = (cur && list.indexOf(cur) < 0) ? [cur].concat(list) : list;
+    const trackOpts = Object.keys(T).map(k => `<option value="${k}" ${k === tr ? 'selected' : ''}>${esc(T[k])}</option>`).join('');
+    const subOpts = subjList.map(s => `<option ${s === cur ? 'selected' : ''}>${esc(s)}</option>`).join('');
+    return `<div class="form-row"><label>学习方向</label><select id="${p}KTrack">${trackOpts}</select></div>
+      <div class="form-row"><label>科目</label><select id="${p}KSubj">${subOpts}</select></div>`;
+  },
+  bindKgFields(prefix, onChange) {
+    const p = prefix || 'np';
+    const tr = document.getElementById(p + 'KTrack');
+    const sub = document.getElementById(p + 'KSubj');
+    if (!tr || !sub) return;
+    const apply = () => { if (onChange) onChange(tr.value, sub.value); };
+    tr.onchange = () => {
+      const G = window.KG;
+      const list = G ? ((tr.value === 'kaoyan') ? (G.KAOYAN_SUBJECTS || []) : (G.SUBJECTS || [])) : [];
+      sub.innerHTML = list.map(s => `<option>${esc(s)}</option>`).join('');
+      sub.value = list[0] || '';
+      apply();
+    };
+    sub.onchange = apply;
+  },
   // 按关联专栏显示对应的打卡信息字段（与专栏打卡一致，双方互通）
   catFieldsHTML(link) {
     if (!link) return '';
@@ -2095,8 +2133,8 @@ const Daily = {
         <div class="form-row"><label>感受</label><select id="npSFeel"><option>轻松</option><option>一般</option><option>吃力</option></select></div>`;
     }
     if (mod === 'kaogong') {
-      return `<div class="form-row"><label>科目</label><input id="npKSubj" value="言语"></div>
-        <div class="muted" style="margin:-4px 0 12px">学习时长请在上方「预估时长」填写；完成任务时会被问实际学了多久</div>`;
+      return this.kgFieldsHTML('', '', 'np')
+        + '<div class="muted" style="margin:-4px 0 12px">学习时长请在上方「预估时长」填写；完成任务时会被问实际学了多久</div>';
     }
     if (mod === 'growth' && sub === '阅读') {
       return `<div class="form-row"><label>阅读时长（分钟）</label><input id="npGMin" type="number" value="20"></div>
@@ -2168,6 +2206,7 @@ const Daily = {
           <button type="button" data-st="网课" class="on">网课</button>
           <button type="button" data-st="刷题">刷题</button>
           <button type="button" data-st="背知识点">背知识点</button>
+          <button type="button" data-st="梳理框架">梳理框架</button>
         </div>
       </div>
       <label style="display:flex;gap:8px;align-items:center;margin:4px 0 12px;cursor:pointer"><input type="checkbox" id="npDaily" style="width:18px;height:18px;accent-color:#111"> ${icon('refresh',14)} 固定为每日任务（每天自动出现）</label>
@@ -2177,6 +2216,7 @@ const Daily = {
       const lk = document.getElementById('npLink').value;
       document.getElementById('catFields').innerHTML = Daily.catFieldsHTML(lk);
       Daily.bindWorkApps();   // 平台 chips + 达标要求提示（每次重绘字段后重新挂）
+      Daily.bindKgFields('np');
     };
     const renderGoalSel = () => {
       const sel = document.getElementById('npGoal'); if (!sel) return;
@@ -2244,7 +2284,12 @@ const Daily = {
       toast('分类已保存');
     };
     document.getElementById('npCat').onchange = setDefaultLink;
-    document.getElementById('npLink').onchange = () => { renderCatFields(); renderGoalSel(); };
+    document.getElementById('npLink').onchange = () => {
+      const lk = document.getElementById('npLink').value;
+      const cs = document.getElementById('npCat');
+      if (lk.indexOf('kaogong:') === 0 && cs && !cs.value) { cs.value = 'kaogong'; setDefaultLink(); return; }
+      renderCatFields(); renderGoalSel();
+    };
     const bindSeg = (segId) => {
       const seg = document.getElementById(segId);
       if (!seg) return;
@@ -2301,7 +2346,8 @@ const Daily = {
       }
       const steps = document.getElementById('npSteps').value.split('\n').map(s => s.trim()).filter(Boolean).map(s => ({ id: uid(), text: s, done: false }));
       const daily = document.getElementById('npDaily').checked;
-      const cat = document.getElementById('npCat') ? document.getElementById('npCat').value : '';
+      let cat = document.getElementById('npCat') ? document.getElementById('npCat').value : '';
+      if (!cat && link.indexOf('kaogong:') === 0) cat = 'kaogong';
       // v283：平台改为多选 → 收集成数组（兼容旧的 #npWApp 单选下拉，历史数据不会丢）
       const linkAppsBox = document.getElementById('npWApps');
       const linkApp = linkAppsBox
@@ -2335,7 +2381,14 @@ const Daily = {
         const ww = document.getElementById('npWWords'); extra.words = ww ? (Number(ww.value) || 0) : 0;
       } else if (link.startsWith('work:')) { extra.type = wType; if (linkAppArr.length) extra.app = linkAppArr; }
       else if (link.startsWith('sport:')) { extra.minutes = Number(document.getElementById('npSMin').value) || 10; extra.feel = document.getElementById('npSFeel').value; }
-      else if (link.startsWith('kaogong:')) { extra.subject = (document.getElementById('npKSubj').value || '').trim() || '言语'; extra.minutes = estMin || 25; }
+      else if (link.startsWith('kaogong:')) {
+        const ksubEl = document.getElementById('npKSubj');
+        const ktrEl = document.getElementById('npKTrack');
+        extra.subject = (ksubEl && ksubEl.value || '').trim() || '言语';
+        extra.track = (ktrEl && ktrEl.value) || ((window.KG && window.KG.trackOf) ? window.KG.trackOf(extra.subject) : 'gongbian');
+        extra.mode = studyType || '网课';
+        extra.minutes = estMin || 25;
+      }
       else if (link.startsWith('growth:')) { extra.minutes = Number(document.getElementById('npGMin').value) || 20; }
       // 关联目标：选中「新建今日目标」则先建一个日目标，否则用选中的目标 id
       const gsel = document.getElementById('npGoal');
@@ -2465,6 +2518,7 @@ const Daily = {
       <div id="linkAppHost">${this.appWrapHTML(t.link || '', t.linkApp || '')}</div>
       ${t.link && t.link.indexOf('work:') === 0 ? `<div class="form-row" style="margin-bottom:8px"><label>产出类型</label><select id="edWType"><option value="video" ${(t.extra && t.extra.type || 'video') === 'video' ? 'selected' : ''}>视频</option><option value="article" ${(t.extra && t.extra.type) === 'article' ? 'selected' : ''}>图文</option></select></div>` : ''}
       <div class="form-row"><label>分类（用于复盘分组）</label><select id="taskCat">${this.catSelectHTML(t.cat || this.catFromLink(t.link || ''))}</select></div>
+      ${(t.cat === 'kaogong' || (t.link || '').indexOf('kaogong:') === 0) ? `<div id="editKgFields">${this.kgFieldsHTML((t.extra && t.extra.track) || '', this._taskSubject(t) || '', 'ed')}</div>` : ''}
       ${!isMeal ? `<div class="form-row" style="margin-bottom:8px">
         <label>消耗精力</label>
         <div class="seg" id="edLoadSeg">
@@ -2482,7 +2536,7 @@ const Daily = {
           <button type="button" data-type="invest" class="${this.taskType(t) === 'invest' ? 'on' : ''}">主动投资</button>
         </div>
       </div>
-      ${!isMeal && t.cat === 'kaogong' ? `<div class="form-row" style="margin-bottom:10px"><label>学习类型</label><div class="seg" id="edStudySeg"><button type="button" data-st="网课" class="${t.studyType === '网课' ? 'on' : ''}">网课</button><button type="button" data-st="刷题" class="${t.studyType === '刷题' ? 'on' : ''}">刷题</button><button type="button" data-st="背知识点" class="${t.studyType === '背知识点' ? 'on' : ''}">背知识点</button></div></div>` : ''}` : `<div class="banner info" style="margin-bottom:10px">${icon('meal',14)} 三餐任务不计入精力系统，也无需选消耗值</div>`}
+      ${!isMeal && (t.cat === 'kaogong' || (t.link || '').indexOf('kaogong:') === 0) ? `<div class="form-row" style="margin-bottom:10px"><label>学习类型</label><div class="seg" id="edStudySeg"><button type="button" data-st="网课" class="${t.studyType === '网课' ? 'on' : ''}">网课</button><button type="button" data-st="刷题" class="${t.studyType === '刷题' ? 'on' : ''}">刷题</button><button type="button" data-st="背知识点" class="${t.studyType === '背知识点' ? 'on' : ''}">背知识点</button><button type="button" data-st="梳理框架" class="${t.studyType === '梳理框架' ? 'on' : ''}">梳理框架</button></div></div>` : ''}` : `<div class="banner info" style="margin-bottom:10px">${icon('meal',14)} 三餐任务不计入精力系统，也无需选消耗值</div>`}
       <div id="stepList">${t.steps.map(s => `
         <div class="step-row ${s.done ? 'done' : ''}" data-lp>
           <input type="checkbox" ${s.done ? 'checked' : ''} data-step="${s.id}">
@@ -2564,6 +2618,15 @@ const Daily = {
     bindEdSeg('edLoadSeg', 'load', v => { t.taskLoad = Number(v) || 1; });
     bindEdSeg('edTypeSeg', 'type', v => { t.taskType = (v === 'invest') ? 'invest' : 'consume'; t.taskTypeManual = true; });
     bindEdSeg('edStudySeg', 'st', v => { t.studyType = v; });
+    if (document.getElementById('edKTrack') && document.getElementById('edKSubj')) {
+      this.bindKgFields('ed', (track, subj) => {
+        t.extra = t.extra || {};
+        t.extra.subject = subj;
+        t.extra.track = track;
+        t.kgSubject = subj;
+        save();
+      });
+    }
     document.querySelectorAll('[data-step]').forEach(cb => cb.onchange = () => {
       const s = t.steps.find(x => x.id === cb.dataset.step); s.done = cb.checked;
       if (s.done) s.doneAt = Date.now();
