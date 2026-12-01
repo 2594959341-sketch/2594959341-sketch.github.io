@@ -839,8 +839,10 @@ const Entertainment = {
       : `<div data-dtcover="${l.id}" class="fun-game-ic" style="width:30px;height:42px"></div>`;
     // 第二行 = 评星 + 解释词（状态 · 日期 · 时长 · 进度），解释词小且淡
     const cap = [];
-    if (isFinished) cap.push(isNovel ? '已读完' : '已看完');
-    else if (l.status) cap.push(esc(funStatusText(l.status, l.type)));
+    if (!isNovel) {
+      if (isFinished) cap.push('已看完');
+      else if (l.status) cap.push(esc(funStatusText(l.status, l.type)));
+    }
     if (!hideDate && l.date) cap.push(l.date.slice(5));
     if (timeTxt) cap.push(timeTxt);
     if (l.progress && !isFinished) cap.push('看到 ' + esc(l.progress));
@@ -873,12 +875,7 @@ const Entertainment = {
           ${workMin ? `<div class="muted" style="font-size:12px;margin-top:2px">累计时长 ${this.fmtMin(workMin)}${workAll.length > 1 ? ' · 共 ' + workAll.length + ' 次' : ''}</div>` : ''}
         </div>
       </div>
-      ${entry.review ? `<div style="margin-top:12px"><div class="muted" style="font-size:11px;margin-bottom:4px">观后感</div><div style="white-space:pre-wrap;font-size:13px">${esc(entry.review)}</div></div>` : ''}
-      ${entry.status === '弃' ? `<div class="fun-drop-arc" style="margin-top:12px">
-        <div class="fun-drop-kv"><span>看了多久</span><b>${esc(this.fmtMin(entry.dropMin) || '没记')}</b></div>
-        <div class="fun-drop-kv"><span>看到哪里</span><b>${esc(entry.progress || '没记')}</b></div>
-        <div class="fun-drop-why"><span>${esc(funDropWord(entry.type))}理由</span>${esc(entry.dropReason || '没写理由')}</div>
-      </div>` : ''}
+      ${(entry.review || entry.dropReason) ? `<div style="margin-top:12px"><div class="muted" style="font-size:11px;margin-bottom:4px">读后感</div><div style="white-space:pre-wrap;font-size:13px">${esc(entry.review || entry.dropReason)}</div></div>` : ''}
       <div style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end">
         <button class="btn ghost" onclick="window.Entertainment.editModal('${encodeURIComponent(JSON.stringify({ date: entry.date, id: entry.id }))}')">编辑</button>
         <button class="btn" onclick="window.Entertainment.del('${encodeURIComponent(JSON.stringify({ date: entry.date, id: entry.id }))}')">删除</button>
@@ -951,7 +948,7 @@ const Entertainment = {
       const finished = entry.status === '看完' || entry.status === '已读完';
       el.onclick = (e) => {
         if (el._lpFired) { el._lpFired = false; return; }
-        if (finished) this.showFinishedSheet(entry); else this.openDetail(entry.id);
+        if (finished || entry.status === '弃') this.showFinishedSheet(entry); else this.openDetail(entry.id);
       };
       let lp = null;
       const start = () => { el._lpFired = false; if (lp) clearTimeout(lp); lp = setTimeout(() => { el._lpFired = true; this.entryActionSheet(entry); }, 550); };
@@ -973,11 +970,11 @@ const Entertainment = {
       <h3>${icon('book', 18)} 《${esc(entry.title || '未命名')}》</h3>
       <div style="margin:8px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         ${stars ? `<span style="font-size:15px">${stars}</span>` : ''}
-        <span class="tag" style="background:#333;color:#fff;border:none;font-size:11px;padding:1px 8px">已看完</span>
+        <span class="tag" style="background:#333;color:#fff;border:none;font-size:11px;padding:1px 8px">${esc(entry.status ? funStatusText(entry.status, entry.type) : '已看完')}</span>
         ${workMin ? `<span class="muted" style="font-size:12px">累计时长 ${this.fmtMin(workMin)}</span>` : ''}
       </div>
-      <div class="muted" style="font-size:11px;margin:10px 0 4px">观后感</div>
-      <div style="white-space:pre-wrap;line-height:1.75;font-size:14px">${entry.review ? esc(entry.review) : '还没写观后感~'}</div>
+      <div class="muted" style="font-size:11px;margin:10px 0 4px">读后感</div>
+      <div style="white-space:pre-wrap;line-height:1.75;font-size:14px">${entry.review || entry.dropReason ? esc(entry.review || entry.dropReason) : '还没写读后感~'}</div>
       <div style="margin-top:16px;display:flex;gap:8px;justify-content:flex-end">
         <button class="btn ghost" onclick="closeModal()">关闭</button>
         <button class="btn" onclick="closeModal();window.Entertainment.openDetail('${entry.id}')">查看作品详情</button>
@@ -1173,7 +1170,7 @@ const Entertainment = {
     const rev = all.slice().reverse();
     const trailHTML = rev.slice(0, 30).map(r => {
       const pr = isBook && r.progress ? (' · 看到 ' + esc(r.progress)) : '';
-      const st = (r.status && r.status !== '在看') ? (' · ' + esc(funStatusText(r.status, type)) + ((r.status === '弃' && r.dropReason) ? (' · ' + esc(r.dropReason.slice(0, 24)) + (r.dropReason.length > 24 ? '…' : '')) : '')) : '';
+      const st = isBook ? '' : ((r.status && r.status !== '在看') ? (' · ' + esc(funStatusText(r.status, type))) : '');
       const minTxt = r.seed ? `<span class="fun-trail-min">累计 ${this.fmtMin(r.minutes)} 起点</span>` : (r.minutes ? `<span class="fun-trail-min">${this.fmtMin(r.minutes)}</span>` : '');
       return `<div class="fun-trail-item" data-lp>
         <div class="fun-trail-dot" style="background:${this.typeColor(type)}"></div>
@@ -1188,16 +1185,6 @@ const Entertainment = {
 
     const statusTxt = funStatusText(entry.status, type) || (isBook ? '在看' : '在玩');
     const isFinished = entry.status === '看完' || entry.status === '已读完';
-    const dropRec = all.filter(r => r.status === '弃').slice(-1)[0] || null;
-    const dropCard = dropRec ? `<div class="card fun-dt-dropcard">
-      <div class="fun-dt-cardhead"><h3>${esc(funDropWord(type))}存档</h3></div>
-      <div class="fun-drop-arc">
-        <div class="fun-drop-kv"><span>看了多久</span><b>${esc(this.fmtMin(dropRec.dropMin) || '没记')}</b></div>
-        <div class="fun-drop-kv"><span>看到哪里</span><b>${esc(dropRec.progress || '没记')}</b></div>
-        <div class="fun-drop-kv"><span>日期</span><b>${esc(dropRec.date)}</b></div>
-        <div class="fun-drop-why"><span>${esc(funDropWord(type))}理由</span>${esc(dropRec.dropReason || '没写理由')}</div>
-      </div>
-    </div>` : '';
     const unitWord = ({ '小说': '章', '漫画': '话', '影视': '集' })[type] || '章';
     const pctLab = (type === '小说') ? '已读' : '已看';
     const progCap = isFinished
@@ -1233,7 +1220,6 @@ const Entertainment = {
         <div class="fun-dt-stat"><div class="fun-dt-val">${this.fmtMin(totalMin) || '0'}</div><div class="fun-dt-lab">累计时长</div></div>
         <div class="fun-dt-stat"><div class="fun-dt-val">${this.fmtMin(avg) || '0'}</div><div class="fun-dt-lab">单次均</div></div>
       </div>
-      ${dropCard}
       <div class="card fun-dt-trendcard">
         <div class="fun-dt-cardhead"><h3>投入趋势</h3>
           <div class="seg sm">
@@ -1522,35 +1508,22 @@ const Entertainment = {
         <div class="form-row"><label>总量（集/话/章）</label><input id="fTotal" value="${esc(r.total)}"></div>
         <div id="fProgWrap" style="${r.status === '看完' ? 'display:none' : ''}"><div class="form-row"><label>进度（看到哪）</label><input id="fProg" value="${esc(r.progress)}"></div></div>
       </div>`;
-    const mediaTimeBlock = ['小说', '影视', '漫画'].includes(r.type) ? `<div class="form-row" id="fMediaTimeWrap"${r.status === '弃' ? ' style="display:none"' : ''}><label>${r.type === '小说' ? '本次读了多久（分钟）' : '本次看了多久（分钟）'}</label><input id="fMediaMin" type="number" value="${ref ? '' : (r.minutes || '')}" placeholder="如 40"></div>` : '';
+    const mediaTimeBlock = ['小说', '影视', '漫画'].includes(r.type) ? `<div class="form-row" id="fMediaTimeWrap"><label>${r.type === '小说' ? '本次读了多久（分钟）' : '本次看了多久（分钟）'}</label><input id="fMediaMin" type="number" value="${ref ? '' : (r.minutes || '')}" placeholder="如 40"></div>` : '';
     const statusOpts = [['在看', '在看'], ['看完', '看完'], ['弃', funDropWord(r.type)]];
     if (r.status === '想看') statusOpts.unshift(['想看', '想看']);   // 历史「想看」仅编辑时可见，不再作为新增入口
-    const dropDefault = (() => {
-      if (!r.title) return '';
-      const key = this.normTitle(r.title), bt = funNormType(r.type), L = this.logs();
-      let sum = 0;
-      Object.keys(L).forEach(dt => (L[dt] || []).forEach(x => { if (funNormType(x.type) === bt && this.normTitle(x.title) === key) sum += Number(x.minutes) || 0; }));
-      return sum ? String(Math.round(sum)) : '';
-    })();
-    const dropBoxHTML = `<div id="fDropBox" style="${r.status === '弃' ? '' : 'display:none'}">
-        <div class="form-row"><label>${funDropWord(r.type)}前一共看了多久（分钟）</label><input id="fDropMin" type="text" inputmode="numeric" style="direction:ltr" value="${esc(r.dropMin != null ? r.dropMin : dropDefault)}" placeholder="如实填，比如 120"></div>
-        <div class="form-row"><label>${funDropWord(r.type)}理由</label><textarea id="fDropReason" rows="3" placeholder="现在看不下去的原因，留给以后的自己">${esc(r.dropReason || '')}</textarea></div>
-        <div class="form-row"><label>给${r.type === '小说' ? '这本书' : '这部作品'}打个分（可留空）</label>${starRateBox('fDropRateBox', r.rating || 0)}<input id="fDropRating" type="hidden" value="${r.rating || 0}"></div>
-      </div>`;
     openModal(`<button class="close-x" onclick="closeModal()">×</button><h3>${icon('play', 18)} ${titleTxt}</h3>
       ${typeSelHTML}
       <div class="form-row"><label>标题</label><input id="fTitle" value="${esc(r.title)}" placeholder="剧名 / 书名 / 番名"></div>
       ${coverBlock}
       <div class="form-row"><label>状态</label><select id="fStatus">${statusOpts.map(([v, lab]) => `<option value="${v}"${v === r.status ? ' selected' : ''}>${lab}</option>`).join('')}</select></div>
       ${totalWrapHTML}
-      ${dropBoxHTML}
       <div class="form-row"><label>标签（空格分隔，如 治愈 悬疑 下饭）</label><input id="fTags" value="${esc(tagsStr)}" placeholder="治愈 悬疑"></div>
       <div id="fCatWrap" style="${r.type === '影视' ? '' : 'display:none'}"><div class="form-row"><label>分类（影视）</label><select id="fCat">${['电视剧', '电影', '综艺', '短剧', 'AI漫剧', '动漫', '纪录片', '其他'].map(c => `<option ${c === (r.cat || '') ? 'selected' : ''}>${c}</option>`).join('')}</select></div></div>
       ${mediaTimeBlock}
       <div class="form-row"><label>日期</label><input id="fDate" type="date" value="${dateDefault}"></div>
-      <div id="fReviewBox" style="${r.status === '看完' ? '' : 'display:none'}">
-        <div class="form-row"><label>看完打分</label>${starRateBox('fRateBox', r.rating || 0)}<input id="fRating" type="hidden" value="${r.rating || 0}"></div>
-        <div class="form-row"><label>观后感</label><textarea id="fReview" rows="3" placeholder="写点感受吧~">${esc(r.review || '')}</textarea></div>
+      <div id="fReviewBox" style="${(r.status === '看完' || r.status === '弃') ? '' : 'display:none'}">
+        <div class="form-row"><label>打个分（可留空）</label>${starRateBox('fRateBox', r.rating || 0)}<input id="fRating" type="hidden" value="${r.rating || 0}"></div>
+        <div class="form-row"><label>读后感</label><textarea id="fReview" rows="3" placeholder="看完或弃文后都可以写点感受~">${esc(r.review || r.dropReason || '')}</textarea></div>
       </div>
       ${lockNovel ? '<div class="muted" style="font-size:12px;margin:8px 0 2px;color:#a07fb0">已看完 · 仅书名 / 封面 / 总量 / 评星 / 标签 / 观后感可改，其余含日期已锁定</div>' : ''}
       <div style="display:flex;gap:8px;margin-top:10px;justify-content:flex-end">
@@ -1567,18 +1540,12 @@ const Entertainment = {
       else if (mtb) { mtb.style.display = needMedia ? '' : 'none'; }
       const tw = document.getElementById('fTotalWrap'); if (tw) tw.style.display = '';
       const dOpt = document.querySelector('#fStatus option[value="弃"]'); if (dOpt) dOpt.textContent = funDropWord(r.type);
-      const dLabs = document.querySelectorAll('#fDropBox label');
-      if (dLabs[0]) dLabs[0].textContent = funDropWord(r.type) + '前一共看了多久（分钟）';
-      if (dLabs[1]) dLabs[1].textContent = funDropWord(r.type) + '理由';
-      const _mw = document.getElementById('fMediaTimeWrap'), _fs = document.getElementById('fStatus'); if (_mw && _fs && _fs.value === '弃') _mw.style.display = 'none';
       applyMemory();
     };
     const fStatusEl = document.getElementById('fStatus'); if (fStatusEl) fStatusEl.onchange = (e) => {
       const v = e.target.value;
-      const rb = document.getElementById('fReviewBox'); if (rb) rb.style.display = v === '看完' ? '' : 'none';
+      const rb = document.getElementById('fReviewBox'); if (rb) rb.style.display = (v === '看完' || v === '弃') ? '' : 'none';
       const pw = document.getElementById('fProgWrap'); if (pw) pw.style.display = v === '看完' ? 'none' : '';
-      const db = document.getElementById('fDropBox'); if (db) db.style.display = v === '弃' ? '' : 'none';
-      const mw = document.getElementById('fMediaTimeWrap'); if (mw) mw.style.display = v === '弃' ? 'none' : '';
     };
     const fUp = document.getElementById('fUp');
     if (fUp) {
@@ -1609,16 +1576,13 @@ const Entertainment = {
           if (cur === n) nv = 0;
           else if (cur === n - 0.5) nv = n;
           else nv = half ? n - 0.5 : n;
-          // 看完打分和弃文打分共用同一个 rating，两个星条始终同步
-          renderStars(document.getElementById('fRateBox'), nv);
-          renderStars(document.getElementById('fDropRateBox'), nv);
-          ['fRating', 'fDropRating'].forEach(id => { const hi = document.getElementById(id); if (hi) hi.value = nv; });
+          renderStars(box, nv);
+          const hi = document.getElementById('fRating'); if (hi) hi.value = nv;
         };
       });
       renderStars(box, Number(box.dataset.rate) || 0);
     };
     bindStarRate('fRateBox');
-    bindStarRate('fDropRateBox');
     const _fDateEl = document.getElementById('fDate');
     if (_fDateEl) _fDateEl.addEventListener('change', () => { dateTouched = true; });
     if (lockNovel) {
@@ -1663,10 +1627,8 @@ const Entertainment = {
       const fStatus = document.getElementById('fStatus') ? document.getElementById('fStatus').value : '';
       const fProgRaw = document.getElementById('fProg') ? document.getElementById('fProg').value.trim() : '';
       const fTotalRaw = document.getElementById('fTotal') ? document.getElementById('fTotal').value.trim() : '';
-      const fDropMinRaw = document.getElementById('fDropMin') ? document.getElementById('fDropMin').value.trim() : '';
-      const fDropReason = document.getElementById('fDropReason') ? document.getElementById('fDropReason').value.trim() : '';
       const fRatingVal = (fStatus === '看完' || fStatus === '弃')
-        ? (Number(document.getElementById(fStatus === '弃' ? 'fDropRating' : 'fRating')?.value) || 0)
+        ? (Number(document.getElementById('fRating')?.value) || 0)
         : 0;
       // 选「看完」必须填总量（章/集/话），否则详情页无法显示「全书 X 章 · 已看完」。
       // 例外：已完结的旧记录（含早期未记总量的作品）编辑时允许总量留空——只补封面/元数据，不强行倒逼用户回忆未知总量。
@@ -1685,11 +1647,9 @@ const Entertainment = {
         cover: coverVal, total: document.getElementById('fTotal') ? document.getElementById('fTotal').value.trim() : '',
         progress: fStatus === '看完' ? '' : fProgRaw,         status: fStatus,
         rating: fRatingVal, review: document.getElementById('fReview') ? document.getElementById('fReview').value.trim() : '',
-        minutes: (fStatus === '弃' && appendRec) ? 0 : minutes, imgs: [], playFor: r.type === '游戏' ? (r.playFor || '') : '', icon: r.type === '游戏' ? (r.icon || '') : '',  // 归档游戏记录：编辑时保住原「游玩目的/图标」不丢
+        minutes: minutes, imgs: [], playFor: r.type === '游戏' ? (r.playFor || '') : '', icon: r.type === '游戏' ? (r.icon || '') : '',  // 归档游戏记录：编辑时保住原「游玩目的/图标」不丢
         cat: r.type === '影视' ? (document.getElementById('fCat') ? document.getElementById('fCat').value : '') : '',
         tags,
-        dropMin: fStatus === '弃' ? (Number(fDropMinRaw) || 0) : (Number(r.dropMin) || 0),
-        dropReason: fStatus === '弃' ? fDropReason : (r.dropReason || ''),
         createdAt: appendRec ? Date.now() : (r.createdAt || Date.now())
       };
       // 新进度记录（续读/更新进度）默认记在「今天」，不再沿用旧记录的日期；其余（元数据编辑/补记）保留原日期
@@ -1735,9 +1695,9 @@ const Entertainment = {
   },
   entryActionSheet(entry) {
     const ref = encodeURIComponent(JSON.stringify({ date: entry.date, id: entry.id }));
-    const finished = entry.status === '看完' || entry.status === '已读完';
+    const finished = entry.status === '看完' || entry.status === '已读完' || entry.status === '弃';
     const detailBtn = `<button class="btn ghost" onclick="closeModal();window.Entertainment.openDetail('${entry.id}')">查看作品详情</button>`;
-    const reviewBtn = finished ? `<button class="btn" onclick="closeModal();window.Entertainment.showFinishedSheet(window.Entertainment._findEntry('${entry.id}'))">查看观后感</button>` : '';
+    const reviewBtn = finished ? `<button class="btn" onclick="closeModal();window.Entertainment.showFinishedSheet(window.Entertainment._findEntry('${entry.id}'))">查看读后感</button>` : '';
     openModal(`<button class="close-x" onclick="closeModal()">×</button>
       <h3>操作</h3>
       <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px">

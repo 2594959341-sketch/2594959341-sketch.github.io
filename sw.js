@@ -5,7 +5,7 @@
  *   · png/    = cat（当前枝枝喵）
  *   · zhiya/  = zhiya（旧版枝丫）
  */
-const CACHE = 'mumu-v463';
+const CACHE = 'mumu-v464';
 const CAT = [
   'icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-180.png','logo-64.png','splash-kitty.png',
   'mood-great.png','mood-ok.png','mood-tired.png','mood-over.png',
@@ -16,17 +16,17 @@ const ZHIYA = [
   'icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-180.png','logo-64.png','avatar-42.png','splash.png'
 ];
 const CORE = [
-  'index.html?v=mumu-v463', 'manifest.json?v=mumu-v463', 'icon.svg?v=mumu-v463', 'css/style.css?v=mumu-v463', 'css/h3.css?v=mumu-v463', 'css/travel.css?v=mumu-v463',
-  'js/app.js?v=mumu-v463', 'js/core.js?v=mumu-v463', 'js/daily.js?v=mumu-v463', 'js/work.js?v=mumu-v463', 'js/kaogong.js?v=mumu-v463',
-  'js/growth.js?v=mumu-v463', 'js/sport.js?v=mumu-v463', 'js/meals.js?v=mumu-v463', 'js/review.js?v=mumu-v463', 'js/contract.js?v=mumu-v463', 'js/h3.js?v=mumu-v463', 'js/travel.js?v=mumu-v463',
-  'js/finance.js?v=mumu-v463', 'js/fun.js?v=mumu-v463', 'js/theme.js?v=mumu-v463', 'js/streak.js?v=mumu-v463', 'js/bbdc.js?v=mumu-v463', 'js/tantan.js?v=mumu-v463', 'js/freq.js?v=mumu-v463',
-  'js/data/incentives.js?v=mumu-v463', 'js/data/shizheng.js?v=mumu-v463', 'js/data/kaogong.js?v=mumu-v463',
-  'js/data/growth.js?v=mumu-v463', 'js/data/sport.js?v=mumu-v463', 'js/data/watch_games.js?v=mumu-v463', 'js/data/kepu.js?v=mumu-v463',
-  'js/data/chinamap.js?v=mumu-v463',
+  'index.html?v=mumu-v464', 'manifest.json?v=mumu-v464', 'icon.svg?v=mumu-v464', 'css/style.css?v=mumu-v464', 'css/h3.css?v=mumu-v464', 'css/travel.css?v=mumu-v464',
+  'js/app.js?v=mumu-v464', 'js/core.js?v=mumu-v464', 'js/daily.js?v=mumu-v464', 'js/work.js?v=mumu-v464', 'js/kaogong.js?v=mumu-v464',
+  'js/growth.js?v=mumu-v464', 'js/sport.js?v=mumu-v464', 'js/meals.js?v=mumu-v464', 'js/review.js?v=mumu-v464', 'js/contract.js?v=mumu-v464', 'js/h3.js?v=mumu-v464', 'js/travel.js?v=mumu-v464',
+  'js/finance.js?v=mumu-v464', 'js/fun.js?v=mumu-v464', 'js/theme.js?v=mumu-v464', 'js/streak.js?v=mumu-v464', 'js/bbdc.js?v=mumu-v464', 'js/tantan.js?v=mumu-v464', 'js/freq.js?v=mumu-v464',
+  'js/data/incentives.js?v=mumu-v464', 'js/data/shizheng.js?v=mumu-v464', 'js/data/kaogong.js?v=mumu-v464',
+  'js/data/growth.js?v=mumu-v464', 'js/data/sport.js?v=mumu-v464', 'js/data/watch_games.js?v=mumu-v464', 'js/data/kepu.js?v=mumu-v464',
+  'js/data/chinamap.js?v=mumu-v464',
   // 枝枝喵 · cat 主题（png/）
-  ...CAT.map(n => 'assets/kitty/png/' + n + '?v=mumu-v463'),
+  ...CAT.map(n => 'assets/kitty/png/' + n + '?v=mumu-v464'),
   // 枝枝喵 · zhiya 主题（zhiya/）旧版枝丫
-  ...ZHIYA.map(n => 'assets/kitty/zhiya/' + n + '?v=mumu-v463')
+  ...ZHIYA.map(n => 'assets/kitty/zhiya/' + n + '?v=mumu-v464')
 ];
 
 self.addEventListener('install', e => {
