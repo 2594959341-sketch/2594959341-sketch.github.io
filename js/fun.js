@@ -918,7 +918,7 @@ const Entertainment = {
       ? `<div class="fun-shelf">` + books.map(r => {
           const finished = r.status === '看完' || r.status === '已读完';
           const cover = r.cover ? `<img class="fs-book-cover" src="${esc(r.cover)}" alt="">` : `<div class="fs-book-cover fs-book-ph">${esc((r.title || '未命名').slice(0, 1))}</div>`;
-          const stars = (finished && r.rating) ? `<span class="fs-book-stars">${this.starsHTML(r.rating)}</span>` : '';
+          const stars = ((finished || r.status === '弃') && r.rating) ? `<span class="fs-book-stars">${this.starsHTML(r.rating)}</span>` : '';
           const dropped = r.status === '弃';
           const badge = finished ? `<span class="fs-book-done">已看完</span>` : (dropped ? `<span class="fs-book-done fs-book-drop">${esc(funStatusText('弃', t))}</span>` : '');
           const statusLab = finished ? '已看完' : (dropped ? funStatusText('弃', t) : (r.status || '在看'));
@@ -1535,6 +1535,7 @@ const Entertainment = {
     const dropBoxHTML = `<div id="fDropBox" style="${r.status === '弃' ? '' : 'display:none'}">
         <div class="form-row"><label>${funDropWord(r.type)}前一共看了多久（分钟）</label><input id="fDropMin" type="text" inputmode="numeric" style="direction:ltr" value="${esc(r.dropMin != null ? r.dropMin : dropDefault)}" placeholder="如实填，比如 120"></div>
         <div class="form-row"><label>${funDropWord(r.type)}理由</label><textarea id="fDropReason" rows="3" placeholder="现在看不下去的原因，留给以后的自己">${esc(r.dropReason || '')}</textarea></div>
+        <div class="form-row"><label>给${r.type === '小说' ? '这本书' : '这部作品'}打个分（可留空）</label>${starRateBox('fDropRateBox', r.rating || 0)}<input id="fDropRating" type="hidden" value="${r.rating || 0}"></div>
       </div>`;
     openModal(`<button class="close-x" onclick="closeModal()">×</button><h3>${icon('play', 18)} ${titleTxt}</h3>
       ${typeSelHTML}
@@ -1595,12 +1596,11 @@ const Entertainment = {
         if (inner) inner.style.width = (v >= n ? 100 : (v >= n - 0.5 ? 50 : 0)) + '%';
       });
     };
-    const bindStarRate = (boxId, hiddenId, lockedFn) => {
+    const bindStarRate = (boxId) => {
       const box = document.getElementById(boxId);
       if (!box) return;
       box.querySelectorAll('span[data-rstar]').forEach(sp => {
         sp.onclick = (e) => {
-          if (lockedFn && lockedFn()) return;
           const n = Number(sp.dataset.rstar);
           const rect = sp.getBoundingClientRect();
           const half = (e.clientX - rect.left) < rect.width / 2;
@@ -1609,13 +1609,16 @@ const Entertainment = {
           if (cur === n) nv = 0;
           else if (cur === n - 0.5) nv = n;
           else nv = half ? n - 0.5 : n;
-          renderStars(box, nv);
-          if (hiddenId) { const hi = document.getElementById(hiddenId); if (hi) hi.value = nv; }
+          // 看完打分和弃文打分共用同一个 rating，两个星条始终同步
+          renderStars(document.getElementById('fRateBox'), nv);
+          renderStars(document.getElementById('fDropRateBox'), nv);
+          ['fRating', 'fDropRating'].forEach(id => { const hi = document.getElementById(id); if (hi) hi.value = nv; });
         };
       });
       renderStars(box, Number(box.dataset.rate) || 0);
     };
-    bindStarRate('fRateBox', 'fRating', null);
+    bindStarRate('fRateBox');
+    bindStarRate('fDropRateBox');
     const _fDateEl = document.getElementById('fDate');
     if (_fDateEl) _fDateEl.addEventListener('change', () => { dateTouched = true; });
     if (lockNovel) {
@@ -1662,6 +1665,9 @@ const Entertainment = {
       const fTotalRaw = document.getElementById('fTotal') ? document.getElementById('fTotal').value.trim() : '';
       const fDropMinRaw = document.getElementById('fDropMin') ? document.getElementById('fDropMin').value.trim() : '';
       const fDropReason = document.getElementById('fDropReason') ? document.getElementById('fDropReason').value.trim() : '';
+      const fRatingVal = (fStatus === '看完' || fStatus === '弃')
+        ? (Number(document.getElementById(fStatus === '弃' ? 'fDropRating' : 'fRating')?.value) || 0)
+        : 0;
       // 选「看完」必须填总量（章/集/话），否则详情页无法显示「全书 X 章 · 已看完」。
       // 例外：已完结的旧记录（含早期未记总量的作品）编辑时允许总量留空——只补封面/元数据，不强行倒逼用户回忆未知总量。
       const _oStatus = r.status || '';
@@ -1678,7 +1684,7 @@ const Entertainment = {
         id: appendRec ? uid() : (r.id || uid()), type, title: newTitle,
         cover: coverVal, total: document.getElementById('fTotal') ? document.getElementById('fTotal').value.trim() : '',
         progress: fStatus === '看完' ? '' : fProgRaw,         status: fStatus,
-        rating: Number(document.getElementById('fRating')?.value) || 0, review: document.getElementById('fReview') ? document.getElementById('fReview').value.trim() : '',
+        rating: fRatingVal, review: document.getElementById('fReview') ? document.getElementById('fReview').value.trim() : '',
         minutes: (fStatus === '弃' && appendRec) ? 0 : minutes, imgs: [], playFor: r.type === '游戏' ? (r.playFor || '') : '', icon: r.type === '游戏' ? (r.icon || '') : '',  // 归档游戏记录：编辑时保住原「游玩目的/图标」不丢
         cat: r.type === '影视' ? (document.getElementById('fCat') ? document.getElementById('fCat').value : '') : '',
         tags,
