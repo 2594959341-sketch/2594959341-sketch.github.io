@@ -1514,7 +1514,7 @@ const Daily = {
     if (t.cat === 'growth' && this.growthArea(t.link) === '阅读') return this.requireReadInfo(t, date, onConfirm);
     if (t.link === 'work:write') return this.requireWriteInfo(t, date, onConfirm);
     if (withMode) {
-      openModal(`<button class="close-x" onclick="closeModal()">×</button><h3>今天怎么完成的</h3>
+      openModal(`<button class="close-x" onclick="closeModal()">×</button><h3>确认完成方式</h3>
         ${this._completionModeHTML()}
         <button class="btn" id="cmOnlyOk" style="width:100%;margin-top:12px">确认完成</button>`);
       document.getElementById('cmOnlyOk').onclick = () => { closeModal(); onConfirm(); };

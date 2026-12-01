@@ -137,11 +137,11 @@ textarea{resize:vertical}
 .t-dot.pass{background:var(--light);border-color:#7f8fa6;color:#7f8fa6}
 .pass-badge{font-size:11px;background:#eef1f5;color:#7f8fa6;border:1px solid #dde3ea;padding:1px 6px;border-radius:4px;margin-left:6px;font-weight:600;vertical-align:middle}
 /* v458 完成任务时的「标准 / 保底」选择 */
-.cm-mode{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:6px 0 10px;padding:8px 10px;border:1px solid var(--line,#eee);border-radius:10px;background:var(--card,#fff)}
-.cm-mode>span{font-size:13px;font-weight:600;color:var(--ink,#333)}
-.cm-mode label{font-size:13px;color:var(--ink,#333);display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.cm-mode{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin:6px 0 10px;padding:10px 12px;border:1px solid var(--line,#eee);border-radius:10px;background:var(--card,#fff)}
+.cm-mode>span{font-size:13px;font-weight:600;color:var(--ink,#333);margin-bottom:2px}
+.cm-mode label{font-size:13px;color:var(--ink,#333);display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 .cm-mode input{accent-color:#2e8b57}
-.cm-mode-tip{flex-basis:100%;font-size:11px;color:var(--sub,#888);line-height:1.5}
+.cm-mode-tip{font-size:11px;color:var(--sub,#888);line-height:1.5}
 .cal-cell.pass{background:#eef1f5;border-color:#dde3ea}
 .cal-cell.pass .d{color:#7f8fa6}
 .cal-cell.pass .dots .dot{background:#7f8fa6}
