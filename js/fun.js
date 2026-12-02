@@ -1136,8 +1136,11 @@ const Entertainment = {
     const pct = (total && progress) ? Math.max(0, Math.min(100, Math.floor(progress / total * 100))) : ((entry.status === '看完' || entry.status === '已读完') ? 100 : 0);
     const shift = (base, delta) => { const [y, m, dd] = base.split('-').map(Number); const d = new Date(y, m - 1, dd); d.setDate(d.getDate() + delta); return todayStr(d); };
 
+    // v465 小说完结/弃文：独立版式，评分读后感置顶、趋势只显示全部、不显示本周日均
+    const novelClosed = type === '小说' && (entry.status === '看完' || entry.status === '已读完' || entry.status === '弃');
+
     // 趋势：按窗口聚合（近7天 / 近30天 / 全部按月）
-    const trend = String(this._detailTrend || 7);
+    const trend = novelClosed ? 'all' : String(this._detailTrend || 7);
     let trendMap = {}, trendLabel = {}, trendOrder = [];
     if (trend === 'all') {
       all.forEach(r => { const k = r.date.slice(0, 7); trendMap[k] = (trendMap[k] || 0) + (Number(r.minutes) || 0); });
@@ -1183,6 +1186,19 @@ const Entertainment = {
       ? `<img src="${esc(entry.icon || entry.cover)}" class="fun-dt-cover" alt="">`
       : `<div class="fun-dt-cover fun-dt-cover-ph"></div>`;
 
+    // v465 完结/弃文小说：评分与读后感取该作品最近一条有值的记录（兼容老 dropReason）
+    const revAll = all.slice().reverse();
+    const rateRec = novelClosed ? revAll.find(r => Number(r.rating) > 0) : null;
+    const revRec = novelClosed ? revAll.find(r => r.review || r.dropReason) : null;
+    const rateVal = rateRec ? Number(rateRec.rating) : 0;
+    const reviewTxt = revRec ? (revRec.review || revRec.dropReason) : '';
+    const reviewCardHTML = novelClosed ? `
+      <div class="card fun-dt-reviewcard">
+        <div class="fun-dt-cardhead"><h3>评分与读后感</h3></div>
+        <div class="fun-dt-rating">${rateVal ? this.starsHTML(rateVal) : '<span class="muted">还没评分~</span>'}</div>
+        <div class="fun-dt-review">${reviewTxt ? esc(reviewTxt) : '还没写读后感~'}</div>
+      </div>` : '';
+
     const statusTxt = funStatusText(entry.status, type) || (isBook ? '在看' : '在玩');
     const isFinished = entry.status === '看完' || entry.status === '已读完';
     const unitWord = ({ '小说': '章', '漫画': '话', '影视': '集' })[type] || '章';
@@ -1220,23 +1236,25 @@ const Entertainment = {
         <div class="fun-dt-stat"><div class="fun-dt-val">${this.fmtMin(totalMin) || '0'}</div><div class="fun-dt-lab">累计时长</div></div>
         <div class="fun-dt-stat"><div class="fun-dt-val">${this.fmtMin(avg) || '0'}</div><div class="fun-dt-lab">单次均</div></div>
       </div>
+      ${reviewCardHTML}
       <div class="card fun-dt-trendcard">
         <div class="fun-dt-cardhead"><h3>投入趋势</h3>
-          <div class="seg sm">
+          ${novelClosed ? '<div class="seg sm"><span class="seg-btn on">全部</span></div>' : `<div class="seg sm">
             <button class="seg-btn ${trend === '7' ? 'on' : ''}" data-dtrend="7">近7天</button>
             <button class="seg-btn ${trend === '30' ? 'on' : ''}" data-dtrend="30">近30天</button>
             <button class="seg-btn ${trend === 'all' ? 'on' : ''}" data-dtrend="all">全部</button>
-          </div>
+          </div>`}
         </div>
         <div class="fun-dt-trend">${trendHTML || '<div class="empty">还没有投入记录~</div>'}</div>
       </div>
+      ${novelClosed ? '' : `
       <div class="card fun-dt-weekcard">
         <div class="fun-dt-cardhead"><h3>本周 · 日均</h3></div>
         <div class="fun-dt-weekgrid">
           <div class="fun-dt-wk"><div class="fun-dt-wkval">${this.fmtMin(weekMin) || '0'}</div><div class="fun-dt-wklab">本周投入 (${mon.slice(5)}~${sun.slice(5)})</div></div>
           <div class="fun-dt-wk"><div class="fun-dt-wkval">${this.fmtMin(dayAvg) || '0'}</div><div class="fun-dt-wklab">日均投入</div></div>
         </div>
-      </div>
+      </div>`}
       <div class="card">
         <div class="fun-dt-cardhead"><h3>${({ '影视': '观影轨迹', '小说': '阅读轨迹', '漫画': '看漫轨迹' })[type] || '轨迹'}</h3></div>
         <div class="fun-trail">${trailHTML || '<div class="empty">还没有记录~</div>'}</div>
