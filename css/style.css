@@ -1830,6 +1830,55 @@ details[open] > summary .car{transform:rotate(180deg)}
 .mini-bar{flex:1;height:8px;background:#ececec;border-radius:5px;overflow:hidden}
 .mini-bar i{display:block;height:100%;background:var(--accent);border-radius:5px;transition:width .3s}
 .eng-checkin{display:flex;flex-direction:column;gap:2px}
+/* ===== v466 英语主页 / 语法页 ===== */
+.eng-page-head{display:flex;align-items:center;justify-content:flex-end;margin-bottom:2px}
+.eng-page-back{display:inline-flex;align-items:center;justify-content:center}
+.eng-tabs{gap:14px;overflow-x:auto;white-space:nowrap}
+.eng-tabs button{flex:none}
+.eng-home{padding:2px 0 4px}
+.eng-grade{padding:14px 16px;border-radius:16px;background:linear-gradient(135deg,#f3f8f4,#eef3f7);border:1px solid var(--line)}
+.eng-grade-main{display:flex;align-items:baseline;gap:10px}
+.eng-grade-lv{font-size:22px;font-weight:800;color:var(--mac,#2e8b57)}
+.eng-grade-name{font-size:15px;font-weight:700;color:var(--ink)}
+.eng-grade-score{margin-left:auto;font-size:34px;font-weight:800;color:var(--ink)}
+.eng-grade-bar{height:8px;border-radius:99px;background:#fff;overflow:hidden;margin-top:10px}
+.eng-grade-bar i{display:block;height:100%;background:var(--mac,#2e8b57);border-radius:99px}
+.eng-grade-tip{font-size:11px;color:var(--sub);margin-top:6px}
+.eng-sec{margin-top:18px}
+.eng-sec>h3{font-size:14px;font-weight:700;color:var(--ink);margin:0 0 8px}
+.eng-dim{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--sub);padding:5px 0}
+.eng-dim>span{flex:0 0 108px}
+.eng-dim-bar{flex:1;height:7px;background:var(--light,#eee);border-radius:99px;overflow:hidden}
+.eng-dim-bar i{display:block;height:100%;background:var(--mac,#2e8b57);border-radius:99px}
+.eng-dim b{flex:0 0 42px;text-align:right;color:var(--ink);font-size:12px}
+.eng-dim-note{font-size:11px;color:var(--muted);margin-top:6px}
+.eng-statrow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.eng-statrow>div{background:#fafafa;border:1px solid var(--line);border-radius:12px;padding:10px 4px;text-align:center}
+.eng-statrow b{display:block;font-size:18px;color:var(--ink)}
+.eng-statrow span{font-size:10px;color:var(--sub)}
+.eng-lines{margin-top:8px}
+.eng-lines>div{display:flex;justify-content:space-between;align-items:center;padding:7px 2px;border-bottom:1px solid var(--line);font-size:13px;color:var(--sub)}
+.eng-lines>div:last-child{border-bottom:none}
+.eng-lines b{color:var(--ink)}
+.eng-chans{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.eng-chan{font-size:11px;padding:2px 8px;border-radius:99px;background:#eef5ef;color:var(--mac,#2e8b57)}
+.eng-tip{font-size:13px;line-height:1.7;color:var(--ink);background:#fafafa;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.eng-line{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
+.eng-line:last-child{border-bottom:none}
+.gram-count{font-size:14px;font-weight:700;color:var(--mac,#2e8b57)}
+.gram-progress{height:8px;background:var(--light,#eee);border-radius:99px;overflow:hidden;margin:6px 0 4px}
+.gram-progress i{display:block;height:100%;background:var(--mac,#2e8b57)}
+.gram-group{margin-top:14px}
+.gram-gtitle{display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:var(--ink);padding:6px 2px;border-bottom:1px solid var(--line)}
+.gram-gtitle span{font-size:11px;color:var(--sub);font-weight:500}
+.gram-row{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid var(--line);cursor:pointer;font-size:13px}
+.gram-row.done{opacity:.55}
+.gram-num{flex:0 0 26px;color:var(--sub);font-size:12px}
+.gram-title{flex:1;color:var(--ink)}
+.gram-row.done .gram-title{text-decoration:line-through}
+.gram-date{font-size:11px;color:var(--muted)}
+.gram-check{flex:0 0 18px;text-align:center;color:var(--mac,#2e8b57);font-weight:700}
+
 @media (max-width:400px){.badge-wall{grid-template-columns:repeat(2,1fr)}}
 /* v271：统计日历尺寸收敛（避免大屏被拉得过大、小屏卡出一部分） */
 .bd-cal-grid{max-width:300px;margin:10px auto 0}

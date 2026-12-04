@@ -59,15 +59,20 @@ const Growth = {
       if (this.sub === 'english') {
         root.innerHTML = `<div id="gwBody"></div>`;
         const body = root.querySelector('#gwBody');
-        const engTab = (this.engTab === 'bbdc' || this.engTab === 'tantan') ? this.engTab : 'duo';
-        body.innerHTML = `<div class="eng-page-head"><button class="icon-btn" id="engPageBack" title="返回">${icon('back',18)}</button></div>` +
-          `<div class="subnav"><button class="${engTab==='duo'?'on':''}" data-etab="duo">多邻国</button><button class="${engTab==='bbdc'?'on':''}" data-etab="bbdc">墨墨</button><button class="${engTab==='tantan'?'on':''}" data-etab="tantan">炭炭</button></div>` +
-          (engTab === 'bbdc' ? '<div id="bbdcMount"></div>' : engTab === 'tantan' ? '<div id="tantanMount"></div>' : this.englishCard(recs.items));
+        const engTab = ['home', 'duo', 'bbdc', 'tantan', 'grammar'].indexOf(this.engTab) >= 0 ? this.engTab : 'home';
+        this.engTab = engTab;
+        const tabs = [['home', icon('home', 17)], ['duo', '多邻国'], ['bbdc', '墨墨'], ['tantan', '炭炭'], ['grammar', '语法']];
+        body.innerHTML = `<div class="eng-page-head"><button class="icon-btn eng-page-back" id="engPageBack" title="返回">${icon('chevronLeft', 20)}</button></div>` +
+          `<div class="subnav eng-tabs">${tabs.map(([k, l]) => `<button class="${engTab === k ? 'on' : ''}" data-etab="${k}" title="${k === 'home' ? '主页面' : l}">${l}</button>`).join('')}</div>` +
+          '<div id="engMount"></div>';
         body.querySelector('#engPageBack').onclick = () => { this.sub = 'skill'; this.render(root); };
         body.querySelectorAll('[data-etab]').forEach(b => b.onclick = () => { this.engTab = b.dataset.etab; this.render(root); });
-        if (engTab === 'bbdc') { if (window.BBDC) window.BBDC.render(body.querySelector('#bbdcMount')); }
-        else if (engTab === 'tantan') { if (window.TANTAN) window.TANTAN.render(body.querySelector('#tantanMount')); }
-        else this.bindEnglishCard(root, body);
+        const mount = body.querySelector('#engMount');
+        if (engTab === 'duo') { if (window.DUO) window.DUO.render(mount); }
+        else if (engTab === 'bbdc') { if (window.BBDC) window.BBDC.render(mount); }
+        else if (engTab === 'tantan') { if (window.TANTAN) window.TANTAN.render(mount); }
+        else if (engTab === 'grammar') { if (window.GRAMMAR) window.GRAMMAR.render(mount); }
+        else { mount.innerHTML = this.englishHome(recs.items); this.bindEnglishHome(root, mount); }
         return;
       }
       root.innerHTML = `<div id="gwBody"></div>`;
@@ -1590,6 +1595,135 @@ const Growth = {
     </div>`;
   },
 
+  // ===== 英语综合评级（v466）：不再沿用多邻国分数/时长，按全部渠道真实数据统计 =====
+  // 四维 100 分：持续 35（近30天有记录天数）+ 投入 25（全渠道分钟/600）
+  //            + 覆盖 15（启用渠道数/5）+ 应用 25（语法 29 讲×15 + 美剧 20 集×10）
+  engOverview() {
+    const today = todayStr();
+    const active = new Set();
+    let duoMin = 0, bbdcMin = 0, tanMin = 0, skillMin = 0;
+    // 多邻国（每日计划打卡与本页面共用同一份 dailyLog）
+    const dl = (S.get('engProgress', null) || {}).dailyLog || {};
+    Object.keys(dl).forEach(d => {
+      const v = dl[d] || {}; const m = Number(v.min) || 0;
+      if (m || Number(v.delta)) active.add(d);
+      duoMin += m;
+    });
+    // 墨墨
+    const bbdc = (S.get('mumu_bbdc', null) || {}).data || {};
+    Object.keys(bbdc).forEach(d => {
+      const v = bbdc[d] || {}; const m = Number(v.time) || 0;
+      if (m || v.learn || v.review || v._seed) active.add(d);
+      bbdcMin += m;
+    });
+    // 炭炭
+    const tan = (S.get('mumu_tantan', null) || {}).data || {};
+    Object.keys(tan).forEach(d => {
+      const v = tan[d] || {}; const m = Number(v.time) || 0;
+      if (m || v.talk || v.review || v._seed) active.add(d);
+      tanMin += m;
+    });
+    // 其他英语技能打卡（排除多邻国打卡，避免与上面重复计时）
+    const sk = S.get('mumu_skillLogs', {}) || {};
+    Object.keys(sk).forEach(d => (sk[d] || []).forEach(r => {
+      if (String(r.skill || '') !== '英语') return;
+      if (String(r.note || '').indexOf('多邻国') >= 0) return;
+      active.add(d); skillMin += Number(r.minutes) || 0;
+    }));
+    // 成长日志（英语）只补活跃天
+    const gl = S.get('growthLogs', {}) || {};
+    Object.keys(gl).forEach(d => (gl[d] || []).forEach(r => { if (String(r.area || '') === '英语') active.add(d); }));
+    // 语法与美剧
+    let gramDone = 0;
+    if (window.GRAMMAR && window.GRAMMAR.get) {
+      const g = window.GRAMMAR.get();
+      window.GRAMMAR.LESSONS.forEach(l => {
+        const v = g.lessons[l.n];
+        if (v && v.done) { gramDone++; if (v.date) active.add(v.date); }
+      });
+    }
+    const shows = S.get('engShows', []) || [];
+    const showDone = shows.reduce((s, x) => s + (Number(x.done) || 0), 0);
+    let active30 = 0;
+    for (let i = 0; i < 30; i++) { if (active.has(addDays(today, -i))) active30++; }
+    const totalMin = duoMin + bbdcMin + tanMin + skillMin;
+    const chans = [];
+    if (Object.keys(dl).length) chans.push('duo');
+    if (Object.keys(bbdc).length) chans.push('bbdc');
+    if (Object.keys(tan).length) chans.push('tantan');
+    if (gramDone) chans.push('grammar');
+    if (showDone) chans.push('show');
+    const cont = Math.min(35, Math.round(active30 / 30 * 35));
+    const volume = Math.min(25, Math.round(totalMin / 600 * 25));
+    const cover = Math.min(15, Math.round(chans.length / 5 * 15));
+    const apply = Math.min(25, Math.round(gramDone / 29 * 15) + Math.min(10, Math.round(showDone / 20 * 10)));
+    const total = Math.min(100, cont + volume + cover + apply);
+    return { active, active30, totalMin, duoMin, bbdcMin, tanMin, skillMin, gramDone, showDone, chans, cont, volume, cover, apply, total };
+  },
+  engLevelOf(total) {
+    const LV = [
+      { lv: 1, name: '刚起步', lo: 0 }, { lv: 2, name: '入门中', lo: 15 },
+      { lv: 3, name: '习惯养成', lo: 35 }, { lv: 4, name: '稳定推进', lo: 55 },
+      { lv: 5, name: '稳步精进', lo: 75 }, { lv: 6, name: '融会贯通', lo: 90 }
+    ];
+    let cur = LV[0], next = null;
+    for (let i = 0; i < LV.length; i++) { if (total >= LV[i].lo) { cur = LV[i]; next = LV[i + 1] || null; } }
+    return Object.assign({}, cur, { next: next, pct: next ? Math.round((total - cur.lo) / (next.lo - cur.lo) * 100) : 100 });
+  },
+  englishHome(allRecs) {
+    const o = this.engOverview();
+    const lv = this.engLevelOf(o.total);
+    const recs = (allRecs || []).map((r, i) => ({ r, i })).filter(x => x.r.area === '英语');
+    const dim = (name, got, max) => `<div class="eng-dim"><span>${name}</span><div class="eng-dim-bar"><i style="width:${max ? Math.round(got / max * 100) : 0}%"></i></div><b>${got}/${max}</b></div>`;
+    const chLabel = { duo: '多邻国', bbdc: '墨墨', tantan: '炭炭', grammar: '语法', show: '美剧' };
+    const chanHTML = o.chans.length ? o.chans.map(k => `<span class="eng-chan">${chLabel[k]}</span>`).join('') : '<span class="muted">还没有渠道数据</span>';
+    const shows = S.get('engShows', []) || [];
+    return `<div class="eng-home">
+      <div class="eng-grade">
+        <div class="eng-grade-main"><span class="eng-grade-lv">Lv${lv.lv}</span><span class="eng-grade-name">${lv.name}</span><span class="eng-grade-score">${o.total}</span></div>
+        <div class="eng-grade-bar"><i style="width:${o.total}%"></i></div>
+        <div class="eng-grade-tip">${lv.next ? ('距 Lv' + lv.next.lv + ' ' + lv.next.name + ' 还差 ' + (lv.next.lo - o.total) + ' 分') : '已达最高等级'}</div>
+      </div>
+      <div class="eng-sec"><h3>评级构成</h3>
+        ${dim('持续（近30天）', o.cont, 35)}
+        ${dim('投入（全渠道分钟）', o.volume, 25)}
+        ${dim('覆盖（学习渠道）', o.cover, 15)}
+        ${dim('应用（语法+美剧）', o.apply, 25)}
+        <div class="eng-dim-note">持续 35 · 投入 25 · 覆盖 15 · 应用 25，按全部真实数据统计</div>
+      </div>
+      <div class="eng-sec"><h3>整体数据</h3>
+        <div class="eng-statrow">
+          <div><b>${o.active30}</b><span>近30天学习</span></div>
+          <div><b>${o.active.size}</b><span>累计学习天</span></div>
+          <div><b>${(o.totalMin / 60).toFixed(1)}</b><span>累计小时</span></div>
+          <div><b>${o.gramDone}/29</b><span>语法课时</span></div>
+        </div>
+        <div class="eng-lines">
+          <div><span>多邻国</span><b>${o.duoMin} 分钟</b></div>
+          <div><span>墨墨</span><b>${o.bbdcMin} 分钟</b></div>
+          <div><span>炭炭</span><b>${o.tanMin} 分钟</b></div>
+          <div><span>其他英语打卡</span><b>${o.skillMin} 分钟</b></div>
+          <div><span>美剧</span><b>${o.showDone} 集</b></div>
+        </div>
+        <div class="eng-chans">${chanHTML}</div>
+      </div>
+      <div class="eng-sec"><h3>每日英语小知识</h3>
+        <div class="eng-tip" id="engTip">${this.englishTip()}</div>
+        <button class="btn sm ghost" id="engTipRefresh" style="margin-top:6px">换一条</button>
+      </div>
+      ${recs.length ? `<div class="eng-sec"><h3>今日英语精选</h3>${recs.map(({ r }) => `<div class="eng-line"><div style="flex:1"><b>${esc(r.title)}</b>${r.link ? ` <a href="${r.link}" target="_blank">↗</a>` : ''}<div class="muted">${esc(r.why)}</div><div class="muted">${esc(r.action)}</div></div></div>`).join('')}</div>` : ''}
+      ${shows.length ? `<div class="eng-sec"><h3>推荐美剧</h3>${shows.map(s => `<div class="eng-line"><div style="flex:1"><b>${esc(s.name)}</b><div class="muted">${esc(s.level)} · ${s.done}/${s.total} 集</div></div><button class="btn sm" data-engshow-inc="${s.id}">＋ 看一集</button></div>`).join('')}</div>` : ''}
+    </div>`;
+  },
+  bindEnglishHome(root, mount) {
+    const tipBtn = mount.querySelector('#engTipRefresh');
+    if (tipBtn) tipBtn.onclick = () => { const el = mount.querySelector('#engTip'); if (el) el.innerHTML = this.englishTip(); };
+    mount.querySelectorAll('[data-engshow-inc]').forEach(b => b.onclick = () => {
+      const arr = S.get('engShows', []); const s = arr.find(x => x.id === b.dataset.engshowInc); if (!s) return;
+      s.done = Math.min(s.total, (Number(s.done) || 0) + 1);
+      S.set('engShows', arr); this.render(root);
+    });
+  },
   englishCard(allRecs) {
     const recs = allRecs.map((r, i) => ({ r, i })).filter(x => x.r.area === '英语');
     const engStep = S.get('growthEngStep', 1) || 1;
