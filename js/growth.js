@@ -316,7 +316,7 @@ const Growth = {
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
           <h3 style="margin:0">想法停车场</h3><span class="muted" style="font-size:12px">先存放，不催促</span>
         </div>
-        <div style="background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px">${ideaHTML}</div>
+        <div>${ideaHTML}</div>
         <div style="display:flex;gap:8px;margin-top:8px">
           <input id="ideaInput" placeholder="有个想学的念头？先记下来…" style="flex:1">
           <button class="btn sm" id="ideaAdd">放进停车场</button>
@@ -2123,7 +2123,7 @@ const Growth = {
     const fb = (c.feedback || []).slice(-1)[0];
     const fbText = fb ? fb.text : '暂无反馈';
     return `
-      <div class="sk-card" data-scopen="${c.id}" style="background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px">
+      <div class="sk-card" data-scopen="${c.id}" style="padding:6px 0;margin-bottom:8px;border-bottom:1px solid var(--line)">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
           <div style="font-weight:600;font-size:15px">${esc(c.goal || '（未命名）')}</div>
           <span class="tag" style="flex-shrink:0">${this.scStageLabel(c.stage)}</span>
@@ -2268,30 +2268,40 @@ const Growth = {
   badgeItemsHTML() {
     const lib = this.skillLib();
     return lib.map(sk => {
-      const cm = this.skillCombinedMinutes(sk.name);
-      const lv = this.skillLevelOf(cm);
-      const locked = cm <= 0;
-      const cls = locked ? 'badge-locked' : 'badge-lv' + lv.lv;
+      // v468：英语与其它技能的等级口径统一到各自页面 —— 英语用综合评级，别的仍按分钟
+      const isEng = (sk.id === 'sk_english' || sk.name === '英语');
+      let lvText, badgeLv, locked;
+      if (isEng && this.engOverview) {
+        const o = this.engOverview();
+        const e = this.engLevelOf(o.total);
+        lvText = 'Lv' + e.lv + ' · ' + e.name;
+        badgeLv = Math.min(5, e.lv);
+        locked = o.total <= 0;
+      } else {
+        const cm = this.skillCombinedMinutes(sk.name);
+        const lv = this.skillLevelOf(cm);
+        lvText = 'Lv' + lv.lv + ' · ' + lv.name;
+        badgeLv = lv.lv;
+        locked = cm <= 0;
+      }
+      const cls = locked ? 'badge-locked' : 'badge-lv' + badgeLv;
       return '<div class="badge-item" data-skid="' + esc(sk.id) + '">'
         + '<div class="sk-badge ' + cls + '">' + (locked ? '🔒' : '★') + '</div>'
         + '<div class="badge-name">' + esc(sk.name) + '</div>'
-        + '<div class="badge-lv">' + (locked ? '未点亮' : ('Lv' + lv.lv + ' · ' + lv.name)) + '</div>'
+        + '<div class="badge-lv">' + (locked ? '未点亮' : lvText) + '</div>'
         + '</div>';
     }).join('');
   },
   badgeWall() {
-    return `<div class="card badge-wall-card">
-      <div class="sk-detail-head"><h3>${icon('award',18)} 技能徽章墙</h3><button class="icon-btn" id="badgeBack" title="返回">${icon('back',18)}</button></div>
-      <div class="muted" style="margin:4px 0 12px;font-size:12px">每点亮一个阶段，徽章就更亮一点。坚持练习，让这面墙越来越炫酷。</div>
+    return `<div class="sk-wall-page">
+      <div class="sk-detail-head"><h3>${icon('award',18)} 技能徽章墙</h3><button class="icon-btn" id="badgeBack" title="返回">${icon('chevronLeft',18)}</button></div>
       <div class="badge-wall">${this.badgeItemsHTML()}</div>
     </div>`;
   },
   skillWallHTML() {
     return `<div class="sk-section" style="margin-bottom:18px">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-        <h3 style="margin:0">技能墙</h3><span class="muted" style="font-size:12px">点亮阶段，徽章更炫</span>
-      </div>
-      <div class="badge-wall" style="background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px">${this.badgeItemsHTML()}</div>
+      <h3 style="margin:0 0 8px">技能墙</h3>
+      <div class="badge-wall">${this.badgeItemsHTML()}</div>
     </div>`;
   },
   bindBadgeWallEvents(root) {
