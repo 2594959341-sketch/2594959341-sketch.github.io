@@ -81,7 +81,7 @@ const Daily = {
     return this.catFromLink(link);
   },
   catBase(cat) { return (cat && cat.indexOf('g:') === 0) ? 'growth' : cat; },
-  GROWTH_AREA_ICON: { '阅读': 'book', '英语': 'globe', '写作': 'pen', 'AI': 'sparkle', '理财': 'money' },
+  GROWTH_AREA_ICON: { '阅读': 'book', '英语': 'globe', '写作': 'pen', 'AI': 'sparkle', '理财': 'money', '语法': 'book' },
   catEmoji(cat) {
     if (cat && cat.indexOf('g:') === 0) {
       const nm = this.GROWTH_AREA_ICON[cat.slice(2)];
@@ -455,6 +455,7 @@ const Daily = {
     if (!ga.includes('多邻国')) opts.push(`<option value="growth:多邻国"${sel === 'growth:多邻国' ? ' selected' : ''}>多邻国</option>`);
     if (!ga.includes('墨墨')) opts.push(`<option value="growth:墨墨"${sel === 'growth:墨墨' ? ' selected' : ''}>墨墨</option>`);
     if (!ga.includes('炭炭')) opts.push(`<option value="growth:炭炭"${sel === 'growth:炭炭' ? ' selected' : ''}>炭炭</option>`);
+    if (!ga.includes('语法')) opts.push(`<option value="growth:语法"${sel === 'growth:语法' ? ' selected' : ''}>语法（英语兔 29 讲）</option>`);
     opts.push('</optgroup>');
     // 阅读独立成组，便于从每日计划直接关联（阅读有专属页面与续火花）
     opts.push('<optgroup label="阅读">');
@@ -531,8 +532,20 @@ const Daily = {
         const mins = (extra && extra.minutes != null) ? extra.minutes : 20;
         const rec = { id: uid(), area, content: title, minutes: mins, takeaway: (extra && extra.takeaway) || '', time: this._nowHM(), autoGen: true, srcId: srcId || undefined };
         if (extra && extra.read) rec.read = extra.read; // 阅读基本信息（书名/分类/进度/评分）
+        if (area === '语法') { rec.lesson = Number(extra && extra.lesson) || 0; rec.where = (extra && extra.where) || ''; }
         logs[date].push(rec);
         S.set('growthLogs', logs);
+        if (area === '语法') {
+          try {
+            const g = S.get('mumu_grammar', null) || { lessons: {}, updated: '' };
+            if (!g.lessons || typeof g.lessons !== 'object') g.lessons = {};
+            const n = Number(extra && extra.lesson) || 0;
+            if (n >= 1 && n <= 29) {
+              g.lessons[n] = { done: 1, date: date, at: (extra && extra.where) || '' };
+              g.updated = todayStr(); S.set('mumu_grammar', g);
+            }
+          } catch (e) {}
+        }
         // 英语 → 同步写入技能日志（让「技能·英语」分钟数随每日计划打卡增长）+ 多邻国分数模型
         if (area === '英语') {
           const sl = S.get('mumu_skillLogs', {}); sl[date] = sl[date] || [];
@@ -1399,6 +1412,34 @@ const Daily = {
     minp.onkeydown = e => { if (e.key === 'Enter') ok(); };
   },
 
+  // 英语语法任务完成前：记录学到第几讲 + 看到哪里，回写英语兔 29 讲进度（v467）
+  requireGrammarInfo(t, date, onConfirm) {
+    if (t.grammarLesson != null) { onConfirm(); return; }
+    const G = window.GRAMMAR;
+    const lessons = (G && G.LESSONS) || [];
+    const defN = (t.extra && t.extra.lesson) || '';
+    const opts = ['<option value="">选择学到第几讲</option>'].concat(
+      lessons.map(l => `<option value="${l.n}"${String(defN) === String(l.n) ? ' selected' : ''}>第${String(l.n).padStart(2, '0')}讲 · ${esc(l.t)}</option>`)
+    ).join('');
+    openModal(`<button class="close-x" onclick="closeModal()">×</button><h3>${icon('book',18)} 记录语法学习</h3>
+      <div class="muted" style="margin-bottom:10px">「${esc(t.title || '语法学习')}」今天学到哪里了？</div>
+      <div class="form-row"><label>学到第几讲</label><select id="grLesson">${opts}</select></div>
+      <div class="form-row"><label>看到哪里（选填）</label><input id="grWhere" placeholder="例如：第05讲 12:30 / 虚拟语气例句" value="${esc(t.grammarWhere || (t.extra && t.extra.where) || '')}"></div>
+      <div class="form-row"><label>学习时长（分钟）</label><input id="grMin" type="text" inputmode="numeric" style="direction:ltr" value="${esc((t.extra && t.extra.minutes) || t.estMin || 20)}"></div>
+      ${this._completionModeHTML()}
+      <button class="btn" id="grOk" style="width:100%;margin-top:12px">保存并继续</button>`);
+    document.getElementById('grOk').onclick = () => {
+      const n = Number(document.getElementById('grLesson').value) || 0;
+      if (!n) return toast('选一下今天学到第几讲吧～');
+      const where = document.getElementById('grWhere').value.trim();
+      const mins = Math.max(0, Number(document.getElementById('grMin').value) || 0);
+      t.grammarLesson = n; t.grammarWhere = where; t.grammarMin = mins;
+      const arr = this.list(date); const tt = arr.find(x => x.id === t.id);
+      if (tt) { tt.grammarLesson = n; tt.grammarWhere = where; tt.grammarMin = mins; }
+      this.setList(date, arr);
+      closeModal(); onConfirm();
+    };
+  },
   // 英语（多邻国·技能）任务完成前：记录学习时长 + 多邻国涨分（没涨填 0）
   requireEngInfo(t, date, onConfirm) {
     if (t.engMin != null) { onConfirm(); return; }
@@ -1512,6 +1553,7 @@ const Daily = {
     if (t.cat === 'growth' && this.growthArea(t.link) === '墨墨') return this.requireBbdcInfo(t, date, onConfirm);
     if (t.cat === 'growth' && this.growthArea(t.link) === '炭炭') return this.requireTantanInfo(t, date, onConfirm);
     if (t.cat === 'growth' && this.growthArea(t.link) === '阅读') return this.requireReadInfo(t, date, onConfirm);
+    if (t.cat === 'growth' && this.growthArea(t.link) === '语法') return this.requireGrammarInfo(t, date, onConfirm);
     if (t.link === 'work:write') return this.requireWriteInfo(t, date, onConfirm);
     if (withMode) {
       openModal(`<button class="close-x" onclick="closeModal()">×</button><h3>确认完成方式</h3>
@@ -1606,6 +1648,7 @@ const Daily = {
         else if (this.growthArea(t.link) === '墨墨') extra = { minutes: (t.bbdcMin != null ? t.bbdcMin : (extra && extra.minutes) || 20), learn: t.bbdcLearn || 0, review: t.bbdcReview || 0 };
         else if (this.growthArea(t.link) === '炭炭') extra = { minutes: (t.tantanMin != null ? t.tantanMin : (extra && extra.minutes) || 20) };
         else if (this.growthArea(t.link) === '阅读') extra = { book: t.readBook, pages: t.readPages || '', minutes: t.readMin != null ? t.readMin : 20, cat: t.readCat || '', finished: t.readFinished };
+        else if (this.growthArea(t.link) === '语法') extra = { minutes: t.grammarMin != null ? t.grammarMin : ((extra && extra.minutes) || 20), lesson: t.grammarLesson, where: t.grammarWhere || '' };
         else if (t.link === 'work:write') extra = { book: t.writeBook, content: t.writeContent, words: t.writeWords, kind: t.writeKind };
         this.pushToColumn(date, t.link, t.title, t.linkApp, extra, t.srcId || t.id);
       }
@@ -1623,6 +1666,7 @@ const Daily = {
     if (t.cat === 'growth' && this.growthArea(t.link) === '墨墨') { this.promptMoveLoad(t, date); return; }
     if (t.cat === 'growth' && this.growthArea(t.link) === '炭炭') { this.promptMoveLoad(t, date); return; }
     if (t.cat === 'growth' && this.growthArea(t.link) === '阅读') { this.promptMoveLoad(t, date); return; }
+    if (t.cat === 'growth' && this.growthArea(t.link) === '语法') { this.promptMoveLoad(t, date); return; }
     if (t.link === 'work:write') { this.promptMoveLoad(t, date); return; }
     this.requireTaskInfo(t, date, () => this.promptMoveLoad(t, date));
   },
@@ -2140,6 +2184,10 @@ const Daily = {
       return `<div class="form-row"><label>阅读时长（分钟）</label><input id="npGMin" type="number" value="20"></div>
         <div class="muted" style="margin:-4px 0 12px">上方「要做什么」可填书名；完成后自动记到阅读打卡，连续阅读天数也跟着涨 🔥</div>`;
     }
+    if (mod === 'growth' && sub === '语法') {
+      return `<div class="form-row"><label>学习时长（分钟）</label><input id="npGMin" type="number" value="20"></div>
+        <div class="muted" style="margin:-4px 0 12px">完成后会问你学到第几讲、看到哪里，自动记进英语·语法</div>`;
+    }
     if (mod === 'growth') {
       const ga = S.get('growthAreas', []);
       return `<div class="form-row"><label>领域</label><select id="npGArea">${ga.map(a => `<option value="${esc(a)}" ${link.slice(7) === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></div>
@@ -2649,6 +2697,7 @@ const Daily = {
         else if (t.cat === 'sport') extra = { minutes: t.sportMin || 10, feel: t.sportFeel || '适中' };
         else if (this.growthArea(t.link) === '英语') extra = { minutes: (t.engMin != null ? t.engMin : (extra && extra.minutes) || 20), delta: (t.engDelta != null ? t.engDelta : 0) };
         else if (this.growthArea(t.link) === '炭炭') extra = { minutes: (t.tantanMin != null ? t.tantanMin : (extra && extra.minutes) || 20) };
+        else if (this.growthArea(t.link) === '语法') extra = { minutes: (t.grammarMin != null ? t.grammarMin : (extra && extra.minutes) || 20), lesson: t.grammarLesson || (extra && extra.lesson), where: t.grammarWhere || (extra && extra.where) || '' };
         t.manualDone = true; t.doneAt = Date.now(); save();
         if (t.link) this.pushToColumn(date, t.link, t.title, t.linkApp, extra, t.srcId || t.id);
         closeModal(); this.render(root);
@@ -2657,6 +2706,7 @@ const Daily = {
       else if (t.cat === 'sport' && t.sportMin == null) this.requireSportInfo(t, date, fin);
       else if (t.cat === 'growth' && this.growthArea(t.link) === '英语' && t.engMin == null) this.requireEngInfo(t, date, fin);
       else if (t.cat === 'growth' && this.growthArea(t.link) === '炭炭' && t.tantanMin == null) this.requireTantanInfo(t, date, fin);
+      else if (t.cat === 'growth' && this.growthArea(t.link) === '语法' && t.grammarLesson == null) this.requireGrammarInfo(t, date, fin);
       else fin();
     };
     const mv = document.getElementById('moveTmr');

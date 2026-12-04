@@ -65,7 +65,7 @@ const GRAMMAR = {
           return '<div class="gram-row' + (on ? ' done' : '') + '" data-glesson="' + l.n + '">' +
             '<span class="gram-num">' + String(l.n).padStart(2, '0') + '</span>' +
             '<span class="gram-title">' + l.t + '</span>' +
-            '<span class="gram-date">' + (on && v.date ? v.date.slice(5) : '') + '</span>' +
+            '<span class="gram-date" title="' + (on && v.at ? esc(v.at) : '') + '">' + (on && v.date ? (v.at ? String(v.at).slice(0, 12) : v.date.slice(5)) : '') + '</span>' +
             '<span class="gram-check">' + (on ? '✓' : '') + '</span></div>';
         }).join('') + '</div>';
     }).join('');

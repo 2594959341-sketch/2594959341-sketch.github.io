@@ -136,6 +136,7 @@ const Streak = {
       { id: 'growth:多邻国', type: 'custom', name: '多邻国', ref: '多邻国', parent: 'group:english', auto: 1 },
       { id: 'growth:墨墨', type: 'custom', name: '墨墨', ref: '墨墨', parent: 'group:english', auto: 1 },
       { id: 'growth:炭炭', type: 'custom', name: '炭炭', ref: '炭炭', parent: 'group:english', auto: 1 },
+      { id: 'growth:语法', type: 'custom', name: '语法', ref: '语法', parent: 'group:english', auto: 1 },
       { id: 'work:game', type: 'work', sub: 'game', name: '游戏', ref: '' },
       { id: 'work:write', type: 'work', sub: 'write', name: '写作', ref: '' },
       { id: 'kg:言语', type: 'kg', name: '言语', ref: '言语', parent: 'group:gongbian' },

@@ -1876,7 +1876,7 @@ details[open] > summary .car{transform:rotate(180deg)}
 .gram-num{flex:0 0 26px;color:var(--sub);font-size:12px}
 .gram-title{flex:1;color:var(--ink)}
 .gram-row.done .gram-title{text-decoration:line-through}
-.gram-date{font-size:11px;color:var(--muted)}
+.gram-date{font-size:11px;color:var(--muted);max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gram-check{flex:0 0 18px;text-align:center;color:var(--mac,#2e8b57);font-weight:700}
 
 @media (max-width:400px){.badge-wall{grid-template-columns:repeat(2,1fr)}}
