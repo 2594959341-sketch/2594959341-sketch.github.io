@@ -1276,6 +1276,7 @@ const Daily = {
         ${total ? `<span class="prog">${dn}/${total}</span>` : ''}
         ${t.cat === 'kaogong' && t.actMin != null ? `<span class="ltime">实际${t.actMin}分钟</span>` : ''}
         ${t.steps.length ? `<span class="t-caret">${open ? '▾' : '▸'}</span>` : ''}
+        ${(done && t.doneMode) ? `<span class="task-done-mode ${t.doneMode === 'minimum' ? 'minimum' : 'standard'}" title="${t.doneMode === 'minimum' ? '保底完成：只做最低动作续火花，不计入连续天数' : '标准完成：正常认真完成，计入连续天数'}">${t.doneMode === 'minimum' ? '保底完成' : '标准完成'}</span>` : ''}
         ${(done && !this.isMealTask(t) && !this.isLoadFree(t)) ? `<span class="task-load ${this.taskType(t)}${done ? ' editable' : ''}"${done ? ` data-loadedit="${t.id}" role="button" tabindex="0" title="点击修改实际消耗精力（敷衍了就调小）"` : ` title="${this.taskType(t) === 'invest' ? '主动投资·计划精力' : '系统消耗·计划精力'}"`}>${this.taskType(t) === 'invest' ? '投' : '耗'}${done ? this.actLoad(t) : this.taskLoad(t)}</span>` : ''}
       </div>
       <div class="t-steps" data-task="${t.id}" ${open ? '' : 'style="display:none"'}>

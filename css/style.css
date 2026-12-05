@@ -1237,6 +1237,10 @@ details[open] > summary .car{transform:rotate(180deg)}
 .idea-rec-row .ir-title{flex:1;font-size:13px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 .task-load{flex:0 0 auto;font-size:11px;font-weight:600;padding:2px 7px;border-radius:99px;margin-left:4px}
+/* v469 已完成待办的完成方式标签（紧邻实际消耗精力左侧） */
+.task-done-mode{flex:0 0 auto;font-size:10px;font-weight:600;padding:2px 7px;border-radius:99px;margin-left:4px;white-space:nowrap;letter-spacing:.2px}
+.task-done-mode.standard{background:#f2f4f3;color:#5c6b63}
+.task-done-mode.minimum{background:#fbf0dc;color:#a67c3d}
 .task-load.invest{background:#eaf4ee;color:#2e7d57}
 .task-load.consume{background:#f1ece4;color:#9a7b4a}
 
