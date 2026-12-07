@@ -40,6 +40,7 @@ const Growth = {
       const recs = window.MUMU_GROWTH_RECS || { items: [], updated: '-' };
       const learnedToday = S.get('recDone_' + recs.updated, []);
       if (this.sub === 'reading') {
+        this.normalizeReadBooks();
         if (this._rdYear) {
           root.innerHTML = `<div id="gwBody"></div>`;
           root.querySelector('#gwBody').innerHTML = this.readingYearPage(root);
@@ -721,11 +722,12 @@ const Growth = {
         <button class="btn sm" id="readCheckIn" style="margin:6px 0 4px">＋ 新书</button>
         ${shelfHTML}
         <div class="muted" style="font-size:12px;margin:10px 0 2px">今日打卡</div>
-        ${todayRead.length ? todayRead.map(l => `<div class="list-row" data-editread="${l.id}" style="cursor:pointer">
+        ${todayRead.length ? todayRead.map(l => { const cv = this.canonicalReadCover(l.book, rLogs); return `<div class="list-row" data-editread="${l.id}" style="cursor:pointer">
+          ${cv ? `<img src="${esc(cv)}" style="width:30px;height:42px;object-fit:cover;border-radius:5px;flex-shrink:0" alt="">` : ''}
           ${this.readCatTag(l, 11)}
           ${l.rating ? `<span style="letter-spacing:1px">${this.rdStarHTML(l.rating)}</span>` : ''}
           <div style="flex:1"><b>${esc(l.book || '')}</b>${l.pages ? `<span class="muted"> · 读到 ${l.pages}</span>` : ''}${l.minutes ? `<span class="muted"> · ${l.minutes} 分钟</span>` : ''}</div>
-          <button class="del" data-delread="${l.id}">✕</button></div>`).join('') : '<div class="empty">今天还没读书打卡</div>'}
+          <button class="del" data-delread="${l.id}">✕</button></div>`; }).join('') : '<div class="empty">今天还没读书打卡</div>'}
       </div>
       <div class="card">
         <h3 style="display:flex;justify-content:space-between;align-items:center">阅读时间轴
@@ -1074,6 +1076,43 @@ const Growth = {
     }
     cur.title = title; m[k] = cur; S.set('readBookMeta', m);
   },
+  // v470：同书名封面归一（对标娱乐 worksOf/workCanon）——书籍记忆优先，其次同书名最近一条带封面的记录
+  canonicalReadCover(book, rLogs, metas) {
+    const k = this.bookNormTitle(book);
+    const meta = (metas || this.readBookMeta())[k];
+    if (meta && meta.cover) return meta.cover;
+    const L = rLogs || this.readLogs();
+    const dates = Object.keys(L).sort().reverse();
+    for (let i = 0; i < dates.length; i++) {
+      const arr = L[dates[i]] || [];
+      for (let j = arr.length - 1; j >= 0; j--) {
+        const l = arr[j];
+        if (l && l.cover && this.bookNormTitle(l.book) === k) return l.cover;
+      }
+    }
+    return '';
+  },
+  // v470：把同书名的封面同步到全部历史记录（含每日计划打卡生成的 autoGen 记录），幂等
+  normalizeReadBooks() {
+    const L = this.readLogs(), meta = this.readBookMeta();
+    const canon = {};
+    Object.keys(L).sort().forEach(d => (L[d] || []).forEach(l => {
+      if (!l || !l.book || !l.cover) return;
+      canon[this.bookNormTitle(l.book)] = l.cover;
+    }));
+    Object.keys(meta).forEach(k => { if (meta[k] && meta[k].cover) canon[k] = meta[k].cover; });
+    let ch = false;
+    Object.keys(L).forEach(d => (L[d] || []).forEach(l => {
+      if (!l || !l.book) return;
+      const c = canon[this.bookNormTitle(l.book)];
+      if (c && l.cover !== c) { l.cover = c; ch = true; }
+    }));
+    Object.keys(canon).forEach(k => {
+      if (meta[k] && meta[k].cover !== canon[k]) { meta[k].cover = canon[k]; ch = true; }
+    });
+    if (ch) { S.set('readLogs', L); S.set('readBookMeta', meta); }
+    return ch;
+  },
   readFabHTML() { return `<button class="rd-fab" data-rdfab="1" title="添加书籍">${icon('plus', 24)}</button>`; },
   bookShelfAll(root) {
     const rLogs = this.readLogs();
@@ -1148,7 +1187,7 @@ const Growth = {
     Object.keys(rLogs).sort().reverse().forEach(d => {
       (rLogs[d] || []).forEach((l, i) => { if (l.book === book) trailEntries.push(Object.assign({}, l, { date: d, idx: i })); });
     });
-    const trailHTML = trailEntries.slice(0, 30).map(e => {
+    const trailRow = e => {
       const ps = [];
       if (e.minutes) ps.push(e.minutes + ' 分钟');
       if (e.cur) ps.push('读到 ' + esc(String(e.cur)));
@@ -1159,7 +1198,11 @@ const Growth = {
         <div class="fun-trail-mid"><span class="fun-trail-date">${e.date.slice(5)}</span>${ps.map(x => `<span class="fun-trail-min">${x}</span>`).join('')}</div>
         <button class="fun-trail-del" data-tdel data-tdate="${esc(e.date)}" data-tidx="${e.idx}" title="删除这条记录">🗑</button>
       </div>`;
-    }).join('');
+    };
+    const trailRest = Math.max(0, trailEntries.length - 3);
+    const trailHTML = trailEntries.slice(0, 3).map(trailRow).join('')
+      + (trailRest ? `<div class="fun-trail-extra" hidden>${trailEntries.slice(3).map(trailRow).join('')}</div>` : '');
+    const trailMoreHTML = trailRest ? `<button class="fun-trail-more" data-trailmore="1" data-rest="${trailRest}">还有 ${trailRest} 条 · 展开</button>` : '';
     return `<div class="fun-detail-page">
       <div class="fun-dt-topbar fun-dt-topbar--title">
         <div class="fun-dt-titlerow">
@@ -1187,13 +1230,9 @@ const Growth = {
         <div class="fun-dt-stat"><div class="fun-dt-val">${avg}</div><div class="fun-dt-lab">单次均</div></div>
       </div>
       <div class="card">
-        <div class="fun-dt-cardhead"><h3>书籍信息</h3><button class="btn sm ghost" data-bedit="1">编辑</button></div>
-        <div style="font-size:13px">全书：${total ? (esc(String(total)) + ' ' + esc(unit)) : '<span style="color:#c0392b">还没填</span>'}${tags.length ? ' · 标签：' + esc(tags.join(' ')) : ''}</div>
-        <div class="muted" style="font-size:11px;margin-top:6px">页数填错也不怕，点「编辑」随时改，不用重新传封面。</div>
-      </div>
-      <div class="card">
         <div class="fun-dt-cardhead"><h3>阅读轨迹</h3></div>
         <div class="fun-trail">${trailHTML || '<div class="empty">还没有记录~</div>'}</div>
+        ${trailMoreHTML}
       </div>
       ${reviews.length ? `<div class="card"><div class="fun-dt-cardhead"><h3>读后感</h3></div>${reviews.slice().reverse().map(r => `<div style="margin-bottom:8px"><div class="muted" style="font-size:11px">${r.date}${r.rating ? ' · ' + r.rating + '星' : ''}</div><div style="white-space:pre-wrap;font-size:13px">${esc(r.review)}</div></div>`).join('')}</div>` : ''}
       <button class="btn" data-blog="1" style="width:100%;margin-top:14px">＋ 记今天的阅读</button>
@@ -1201,6 +1240,13 @@ const Growth = {
   },
   bindBookPage(root, book) {
     root.querySelectorAll('[data-bedit]').forEach(b => b.onclick = () => this.bookEditDialog(root, book));
+    root.querySelectorAll('[data-trailmore]').forEach(b => b.onclick = () => {
+      const box = root.querySelector('.fun-trail-extra');
+      if (!box) return;
+      const open = box.hasAttribute('hidden');
+      if (open) box.removeAttribute('hidden'); else box.setAttribute('hidden', '');
+      b.textContent = open ? '收起' : ('还有 ' + b.dataset.rest + ' 条 · 展开');
+    });
     root.querySelectorAll('[data-bback]').forEach(b => b.onclick = () => { this._rdPage = null; this._rdBook = null; this.render(root); });
     const bl = root.querySelector('[data-blog]');
     if (bl) bl.onclick = () => { const meta = this.bookMeta(book) || {}; this.readDialog(root, { date: todayStr(), prefill: { book, cat: meta.cat || '' } }); };

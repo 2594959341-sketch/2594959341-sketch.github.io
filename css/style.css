@@ -1108,6 +1108,9 @@ select.select{appearance:none;-webkit-appearance:none;background:var(--light);bo
 .fun-trail-min{color:var(--muted);margin-right:6px}
 .fun-trail-del{display:none;margin-left:auto;align-self:center;border:none;background:transparent;color:#c0392b;font-size:16px;line-height:1;padding:2px 6px;cursor:pointer}
 .fun-trail-item.lp-revealed .fun-trail-del{display:inline-flex}
+/* v470 阅读轨迹折叠：默认只显最近 3 条 */
+.fun-trail-more{display:block;width:100%;padding:6px 0 2px;border:none;background:transparent;color:var(--muted);font-size:12px;cursor:pointer;text-align:center}
+.fun-trail-extra[hidden]{display:none}
 [data-dtcover]{cursor:pointer}
 
 /* ===== v114 阅读页 ===== */

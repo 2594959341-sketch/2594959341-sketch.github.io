@@ -522,8 +522,23 @@ const Daily = {
           const pages = (extra && extra.pages != null) ? extra.pages : '';
           const cat = (extra && extra.cat) ? extra.cat : '';
           const finished = !!(extra && extra.finished);
-          rLogs[date].push({ id: uid(), book, cat, pages, minutes: mins, finished, time: this._nowHM(), autoGen: true, srcId: srcId || undefined, date: date });
+          // v470：同书名自动关联阅读页已有封面/分类，避免今日待办打卡后阅读页没有封面
+          const G = window.Growth;
+          let cover = (extra && extra.cover) || '';
+          let meta = null;
+          try {
+            if (G && G.readBookMeta) meta = G.readBookMeta()[G.bookNormTitle(book)] || null;
+            if (!cover && meta && meta.cover) cover = meta.cover;
+            if (!cover && G && G.canonicalReadCover) cover = G.canonicalReadCover(book, rLogs) || '';
+          } catch (e) {}
+          const cat2 = cat || (meta && meta.cat) || '';
+          const rec = { id: uid(), book, cat: cat2, pages, minutes: mins, finished, time: this._nowHM(), autoGen: true, srcId: srcId || undefined, date: date };
+          if (cover) rec.cover = cover;
+          rLogs[date].push(rec);
           S.set('readLogs', rLogs);
+          try {
+            if (G && G.upsertBookMeta) G.upsertBookMeta(book, { cover: cover || undefined, cat: cat2 || undefined });
+          } catch (e) {}
           return;
         }
         const area = this.growthArea(link) || sub;
