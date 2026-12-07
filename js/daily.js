@@ -104,6 +104,7 @@ const Daily = {
     const tmpl = this.dailyTmpl();
     if (date < todayStr()) return; // 固定任务只部署到今天与未来，绝不往过去补（避免「穿越处理」）
     if (typeof isSickLeave === 'function' && isSickLeave(date)) return; // 病假日：不部署固定任务（当天未打卡任务已被清空）
+    if (typeof isFriendLeave === 'function' && isFriendLeave(date)) return; // v471 朋友假：同病假，不部署固定任务
     const examDay = typeof isExamDay === 'function' && isExamDay(date); // 考试日：只跳过备考固定任务，运动/创作等照常
     const all = this.all();
     const isNew = !all[date]; // 这一天才刚出现、尚无任何计划 -> 全新一天
@@ -989,7 +990,7 @@ const Daily = {
     }
     const d = this.cur;
     const isToday = d === todayStr();
-    const isHol = isAnnualHoliday(d) || isSickLeave(d);
+    const isHol = isAnnualHoliday(d) || isSickLeave(d) || (typeof isFriendLeave === 'function' && isFriendLeave(d));
     const isExam = typeof isExamDay === 'function' && isExamDay(d); // 考试日：只影响备考，不作整日休息
     this.ensureDaily(d);
     let tasks = this.list(d);
@@ -1008,7 +1009,7 @@ const Daily = {
     if (todayDone) streak = 1;
     for (let i = 0; i < 365; i++) {
       const dd = addDays(d, -(i + 1));
-      if (isAnnualHoliday(dd) || isSickLeave(dd) || (typeof isExamDay === 'function' && isExamDay(dd))) continue; // 年度假期/病假/考试日：不中断、不计入连续天数
+      if (isAnnualHoliday(dd) || isSickLeave(dd) || (typeof isFriendLeave === 'function' && isFriendLeave(dd)) || (typeof isExamDay === 'function' && isExamDay(dd))) continue; // 年度假期/病假/朋友假/考试日：不中断、不计入连续天数
       if (!this._dayChecked(dd)) break;
       streak++;
     }
@@ -1063,7 +1064,7 @@ const Daily = {
 
     root.innerHTML = `
       <div class="branch-title" style="display:flex;align-items:center;gap:8px">每日计划<button class="btn sm ghost" id="dCal" style="padding:5px 9px;font-size:12.5px;font-weight:500">${icon('calendar',16)}</button></div>
-      ${isHol ? '<div class="banner info" style="margin-bottom:10px">' + icon('sun', 14) + (isSickLeave(d) ? ' 今天是病假，已自动设为休息日，所有板块连续天数与续火花不受影响，好好休息 🌿' : ' 今天是' + annualHolidayLabel(d) + '，已自动设为休息日，所有板块续火花不受影响，不用完成任何任务 🎂') + '</div>' : ''}
+      ${isHol ? '<div class="banner info" style="margin-bottom:10px">' + icon('sun', 14) + (isSickLeave(d) ? ' 今天是病假，已自动设为休息日，所有板块连续天数与续火花不受影响，好好休息 🌿' : (isFriendLeave(d) ? ' 今天是朋友假（' + esc(friendReason(d) || '陪朋友') + '），已自动设为休息日，所有板块连续天数与续火花不受影响，安心陪朋友 🌿' : ' 今天是' + annualHolidayLabel(d) + '，已自动设为休息日，所有板块续火花不受影响，不用完成任何任务 🎂')) + '</div>' : ''}
       ${isExam ? '<div class="banner info" style="margin-bottom:10px">' + icon('target', 14) + ' 今天是考试日，已自动跳过备考任务，学习连续天数与续火花不受影响，加油 🍀</div>' : ''}
       <!-- 合并统计卡片 -->
       <div class="stat-combined">

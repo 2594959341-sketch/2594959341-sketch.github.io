@@ -296,6 +296,49 @@ function sickToggle(dateStr) {
   return { added: true, count: sickMonthCount(ym), msg: '' };
 }
 
+/* ---- 朋友假 / 事假（v471）：每月 3 天，底层同病假；必须填理由；独立存储，不与病假串额度 ---- */
+var FRIEND_KEY = 'friendLeave';
+var FRIEND_REASON_KEY = 'friendLeaveReasons';
+function friendArr() { return S.get(FRIEND_KEY, []) || []; }
+function friendArrDesc() { return friendArr().slice().sort().reverse(); }
+function isFriendLeave(dateStr) { return friendArr().indexOf(dateStr) >= 0; }
+function friendReason(dateStr) { var m = S.get(FRIEND_REASON_KEY, {}) || {}; return m[dateStr] || ''; }
+function friendSetReason(dateStr, reason) {
+  var m = S.get(FRIEND_REASON_KEY, {}) || {};
+  if (reason) m[dateStr] = String(reason).slice(0, 120); else delete m[dateStr];
+  S.set(FRIEND_REASON_KEY, m);
+}
+function friendSetInRange(fromStr, toStr) {
+  var arr = friendArr(), s = new Set();
+  for (var i = 0; i < arr.length; i++) { var d = arr[i]; if (d >= fromStr && d <= toStr) s.add(d); }
+  return Array.from(s);
+}
+function friendMonthCount(ym) { return friendArr().filter(function (d) { return d.slice(0, 7) === ym; }).length; }
+function friendToggle(dateStr, reason) {
+  var arr = friendArr(), i = arr.indexOf(dateStr);
+  if (i >= 0) {
+    arr.splice(i, 1); S.set(FRIEND_KEY, arr); friendSetReason(dateStr, '');
+    return { added: false, count: friendMonthCount(dateStr.slice(0, 7)), msg: '' };
+  }
+  var ym = dateStr.slice(0, 7), used = friendMonthCount(ym);
+  if (used >= 3) return { added: false, count: used, msg: '本月朋友假已用完（3/3），无法再请' };
+  arr.push(dateStr); arr.sort(); S.set(FRIEND_KEY, arr);
+  friendSetReason(dateStr, reason || '陪朋友');
+  clearDailyForSick(dateStr); // 当日未打卡任务清空，已打卡保留（与病假一致）
+  return { added: true, count: friendMonthCount(ym), msg: '' };
+}
+// 历史修正：病假 → 朋友假（重分类，不吃朋友假额度；理由一并保存）
+function sickToFriend(dateStr, reason) {
+  if (!isSickLeave(dateStr)) return { changed: false, msg: '这天不是病假' };
+  if (isFriendLeave(dateStr)) return { changed: false, msg: '这天已经是朋友假' };
+  S.set(SICK_KEY, sickArr().filter(function (d) { return d !== dateStr; }));
+  var arr = friendArr();
+  if (arr.indexOf(dateStr) < 0) { arr.push(dateStr); arr.sort(); S.set(FRIEND_KEY, arr); }
+  friendSetReason(dateStr, reason || '陪朋友');
+  clearDailyForSick(dateStr);
+  return { changed: true, count: friendMonthCount(dateStr.slice(0, 7)) };
+}
+
 /* ---- 考试日（用户在设置登记；不占休息额度、允许未来日期；仅跳过备考任务，保护备考续火花）---- */
 var EXAM_KEY = 'examDays';
 function examArr() { return S.get(EXAM_KEY, []) || []; }
@@ -359,6 +402,7 @@ function clearDailyForSick(dateStr) {
 // ⚠️ 返回值带前导空格：调用点直接拼进 class 字符串（v339 曾因缺空格拼出 cal-cellcal-birth，两类名同时失效致格子消失）
 function dayHolidayClass(ds, mod) {
   if (isAnnualLeave(ds)) return ' cal-annual';
+  if (isFriendLeave(ds)) return ' cal-friend';
   if (isSickLeave(ds)) return ' cal-sick';
   var t = annualHolidayType(ds);
   if (t === 'birth') return ' cal-birth';
@@ -374,6 +418,7 @@ function holidayLegendHTML(ym, mod) {
   var items = [{ c: 'cal-rest', t: '休息' }, { c: 'cal-mens', t: '月经假' }];
   if (madeupSetInRange(ym + '-01', ym + '-31').length) items.push({ c: 'cal-madeup', t: '补签' });
   if (sickMonthCount(ym) > 0) items.push({ c: 'cal-sick', t: '病假' });
+  if (friendMonthCount(ym) > 0) items.push({ c: 'cal-friend', t: '朋友假' });
   // 考试日图例仅在备考(kaogong)板块出现
   if (mod === 'kaogong' && examSetInRange(ym + '-01', ym + '-31').length) items.push({ c: 'cal-exam', t: '考试日' });
   if (mm === '09') { items.push({ c: 'cal-birth', t: '生日' }); items.push({ c: 'cal-anni', t: '纪念日' }); }
@@ -398,6 +443,63 @@ function openSickLeaveDialog(root) {
     toast(r.added ? ('已请病假（本月 ' + r.count + '/3），当日未打卡任务已清空') : '已取消该病假');
     if (window.App && window.App.renderSettings) window.App.renderSettings(root);
   };
+}
+// 设置页「朋友假 / 事假」弹窗：请假 + 把历史病假改成朋友假（含最近两天一键修正）
+function openFriendLeaveDialog(root) {
+  var ym = todayStr().slice(0, 7), used = friendMonthCount(ym);
+  var sickList = sickArr().filter(function (d) { return d <= todayStr(); }).sort().reverse();
+  var sickHTML = sickList.length ? sickList.slice(0, 8).map(function (d) {
+    return '<div class="setting-row" style="margin:0;padding:8px 0"><div><div class="setting-label" style="font-size:13px">' + fmtCN(d) + '</div><div class="setting-desc" style="font-size:11px">原病假 · 可改成朋友假</div></div><div class="setting-actions"><button class="btn sm ghost" data-sick2friend="' + d + '">改</button></div></div>';
+  }).join('') : '<div class="muted" style="font-size:12px;padding:6px 0">没有可转换的病假</div>';
+  var friendHTML = friendArrDesc().length ? friendArrDesc().map(function (d) {
+    return '<div class="setting-row" style="margin:0;padding:8px 0"><div><div class="setting-label" style="font-size:13px">' + fmtCN(d) + '</div><div class="setting-desc" style="font-size:11px">' + esc(friendReason(d) || '陪朋友') + '</div></div><div class="setting-actions"><button class="btn sm ghost" data-friend-del="' + d + '">取消</button></div></div>';
+  }).join('') : '<div class="muted" style="font-size:12px;padding:6px 0">还没有朋友假记录</div>';
+  openModal('<button class="close-x" onclick="closeModal()">×</button><h3>朋友假 · 事假</h3>'
+    + '<div class="form-row"><label>请假日期</label><input type="date" id="flDate" value="' + todayStr() + '" max="' + todayStr() + '"></div>'
+    + '<div class="form-row"><label>理由</label><input id="flReason" placeholder="例如：陪朋友过生日 / 朋友来上海" maxlength="120"></div>'
+    + '<div class="muted" style="font-size:12px;margin:4px 0 12px">本月已用 <b>' + used + '</b>/3 天；当天未打卡任务自动清空，所有板块连续天数与续火花不受影响</div>'
+    + '<button class="btn" id="flOk" style="width:100%">确定请假</button>'
+    + (sickList.length ? '<button class="btn sm ghost" id="flRecent2" style="width:100%;margin-top:8px">把最近 2 天病假改成朋友假</button>' : '')
+    + '<div style="margin-top:16px"><h3>把病假改成朋友假</h3>' + sickHTML + '</div>'
+    + '<div style="margin-top:16px"><h3>已登记的朋友假</h3>' + friendHTML + '</div>');
+  var ok = document.getElementById('flOk');
+  if (ok) ok.onclick = function () {
+    var d = document.getElementById('flDate').value;
+    if (!d) return toast('先选个日期');
+    var reason = (document.getElementById('flReason').value || '').trim();
+    if (!reason) return toast('填一下理由，哪怕只是「陪朋友」');
+    var r = friendToggle(d, reason);
+    if (r.msg) { toast(r.msg); return; }
+    closeModal();
+    toast(r.added ? ('已请朋友假（本月 ' + r.count + '/3）：' + reason) : '已取消该朋友假');
+    if (window.App && window.App.renderSettings) window.App.renderSettings(root);
+  };
+  var recent = document.getElementById('flRecent2');
+  if (recent) recent.onclick = function () {
+    var two = sickList.slice(0, 2);
+    if (!two.length) return toast('没有可转换的病假');
+    if (!confirm('把这两天病假改成朋友假：' + two.map(fmtCN).join('、') + '？')) return;
+    var reason = (document.getElementById('flReason').value || '').trim() || '陪朋友';
+    two.forEach(function (d) { sickToFriend(d, reason); });
+    closeModal();
+    toast('已把最近 ' + two.length + ' 天病假改成朋友假');
+    if (window.App && window.App.renderSettings) window.App.renderSettings(root);
+  };
+  document.querySelectorAll('[data-sick2friend]').forEach(function (b) {
+    b.onclick = function () {
+      var d = b.dataset.sick2friend;
+      var reason = (document.getElementById('flReason').value || '').trim() || '陪朋友';
+      var r = sickToFriend(d, reason);
+      toast(r.changed ? ('已把 ' + fmtCN(d) + ' 改成朋友假') : r.msg);
+      if (window.App && window.App.renderSettings) window.App.renderSettings(root);
+    };
+  });
+  document.querySelectorAll('[data-friend-del]').forEach(function (b) {
+    b.onclick = function () {
+      friendToggle(b.dataset.friendDel, '');
+      if (window.App && window.App.renderSettings) window.App.renderSettings(root);
+    };
+  });
 }
 // 设置页「请月经假」弹窗：登记 / 取消（每次连续两天；每月最多 2 次，照顾 26-28 天周期）
 function openMensLeaveDialog(root) {
@@ -457,6 +559,11 @@ function openExamDayDialog(root) {
 function openRestMenu(ds, boardKey, render, restToggleFn) {
   if (isSickLeave(ds)) {
     openModal('<button class="close-x" onclick="closeModal()">×</button><h3>' + fmtCN(ds) + ' · 病假</h3><div style="margin-top:8px;color:#777;font-size:13px;line-height:1.6">当天为病假，所有板块连续天数与续火花不受影响。取消请在「设置 → 请病假」。</div><div style="display:flex;flex-direction:column;gap:10px;margin-top:12px"><button class="btn ghost" onclick="closeModal()">知道了</button></div>');
+    return;
+  }
+  if (isFriendLeave(ds)) {
+    var frTxt = friendReason(ds) || '陪朋友';
+    openModal('<button class="close-x" onclick="closeModal()">×</button><h3>' + fmtCN(ds) + ' · 朋友假</h3><div style="margin-top:8px;color:#777;font-size:13px;line-height:1.6">理由：' + esc(frTxt) + '<br>所有板块连续天数与续火花不受影响。取消 / 改理由请在「设置 → 朋友假」。</div><div style="display:flex;flex-direction:column;gap:10px;margin-top:12px"><button class="btn ghost" onclick="closeModal()">知道了</button></div>');
     return;
   }
   if (isAnnualHoliday(ds)) {
@@ -601,7 +708,7 @@ var TXT_KEY_NAMES = {
   transcribe:'转写记录', ideas:'灵感/idea', recharge:'充电记录', funLogs:'娱乐记录',
   mumu_goals:'目标（年/月/周/日）', mumu_streak:'火花数据', taskLoad:'任务精力设置',
   loadCap:'每日精力上限', name:'用户名', mumu_bbdc:'不背单词记录', mumu_tantan:'炭炭记录',
-  menstrualRest:'月经假日期', sickLeave:'病假日期', examDates:'考试日', annualLeave:'年假日期',
+  menstrualRest:'月经假日期', sickLeave:'病假日期', friendLeave:'朋友假日期', friendLeaveReasons:'朋友假理由', examDates:'考试日', annualLeave:'年假日期',
   workRest:'创作休息日', sportRest:'运动休息日', kgRest:'备考休息日',
   mumu_skillLogs:'技能打卡', growthAreas:'成长领域', mumu_skillLevels:'技能等级',
   countdownHidden:'隐藏的倒计时', migratedNovelsV188:'小说迁移标记',
@@ -656,6 +763,7 @@ function _txtTaskDone(t, date) {
     if (t.abandoned) return '已放弃';
     if (typeof isAnnualLeave === 'function' && isAnnualLeave(date)) return '年假';
     if (typeof isSickLeave === 'function' && isSickLeave(date)) return '病假';
+    if (typeof isFriendLeave === 'function' && isFriendLeave(date)) return '朋友假';
     if (typeof isMenstrualRest === 'function' && isMenstrualRest(date)) return '月经假';
     if (t.rest && t.rest[date]) return '今日休息';
     if (t.madeup && t.madeup.indexOf && t.madeup.indexOf(date) >= 0) return '已补签';
@@ -734,7 +842,7 @@ async function exportTextData(rangeDays) {
   var PRIORITY = ['mumu_goals','mumu_streak','mumu_bbdc','mumu_tantan','mumu_chat','reviews',
     'sportLogs','kgLogs','kgPlans','growthLogs','readLogs','readNotes','workLogs','writeLogs','novel',
     'funLogs','meals','travelOut','travelTrips','travelJournals','recharge','ideas','srItems','selfRescue',
-    'menstrualRest','sickLeave','examDates','taskCats','loadCap'];
+    'menstrualRest','sickLeave','friendLeave','friendLeaveReasons','examDates','taskCats','loadCap'];
   var allKeys = Object.keys(L).filter(function (k) { return k !== 'mumu_photos' && k.indexOf('mumu_import_ckpt') < 0; });
   var seen = {}; var ordered = [];
   PRIORITY.forEach(function (p) { var fkey = L['mumu_' + p] !== undefined ? 'mumu_' + p : (L[p] !== undefined ? p : null); if (fkey && !seen[fkey] && allKeys.indexOf(fkey) >= 0) { ordered.push(fkey); seen[fkey] = 1; } });

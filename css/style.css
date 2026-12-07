@@ -1416,6 +1416,9 @@ details[open] > summary .car{transform:rotate(180deg)}
 .stk-day.mens .mk{color:#7a2e44}
 .stk-day.sick{background:#A8CFE6;border-color:#93c3e0}
 .stk-day.sick .mk{color:#2c5670}
+/* v471 朋友假 / 事假：马卡龙丁香紫 */
+.stk-day.friend{background:#D6BFE8;border-color:#c6aadf}
+.stk-day.friend .mk{color:#60427d;font-weight:700}
 .stk-day.birth{background:#F6D98A;border-color:#eec96f}
 .stk-day.birth .mk{color:#7a5c14}
 .stk-day.anni{background:#D3C2EA;border-color:#c2b0dd}
@@ -1577,6 +1580,7 @@ details[open] > summary .car{transform:rotate(180deg)}
 .novel-arc-lab{font-size:11px;color:var(--sub);margin-top:6px;line-height:1.3}
 /* 病假 / 生日 / 纪念日 专属马卡龙色（与普通休息薄荷绿、月经假粉区分） */
 .cal-sick{background:#A8CFE6}
+.cal-friend{background:#D6BFE8}
 .cal-annual{background:#FFC9B9}
 .cal-birth{background:#F6D98A}
 .cal-anni{background:#D3C2EA}
@@ -1598,6 +1602,7 @@ details[open] > summary .car{transform:rotate(180deg)}
 .cal-mens{background:#FFB7C5}
 /* v341：「今天」恰逢假期时背景被 .cal-cell.today 的 var(--light) 盖掉（today 优先级更高），此处以更高优先级夺回 */
 .cal-cell.today.cal-sick{background:#A8CFE6;box-shadow:0 0 0 2px #111 inset}
+.cal-cell.today.cal-friend{background:#D6BFE8;box-shadow:0 0 0 2px #111 inset}
 .cal-cell.today.cal-annual{background:#FFC9B9;box-shadow:0 0 0 2px #111 inset}
 .cal-cell.today.cal-birth{background:#F6D98A;box-shadow:0 0 0 2px #111 inset}
 .cal-cell.today.cal-anni{background:#D3C2EA;box-shadow:0 0 0 2px #111 inset}

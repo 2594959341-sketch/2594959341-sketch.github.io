@@ -45,7 +45,7 @@ const Sport = {
   render_main_checkin(box, root) {
     const logs = this.logs();
     // v368：Array.from 展开 Set（concat 不展开 Set，曾致生日/病假日中断连续天数逻辑失效）；旧 sportRest 并上兼容
-    const restSet = new Set([].concat(restDatesOfType('sport'), S.get('menstrualRest', []) || [], S.get('sportRest', []) || [], Array.from(annualHolidaySet('2020-01-01', '2050-12-31')), Array.from(sickSetInRange('2020-01-01', '2050-12-31')))); // 连续天数循环用：含月经假+年度假期+病假（均不中断）
+    const restSet = new Set([].concat(restDatesOfType('sport'), S.get('menstrualRest', []) || [], S.get('sportRest', []) || [], Array.from(annualHolidaySet('2020-01-01', '2050-12-31')), Array.from(sickSetInRange('2020-01-01', '2050-12-31')), Array.from(friendSetInRange('2020-01-01', '2050-12-31')))); // 连续天数循环用：含月经假+年度假期+病假+朋友假（均不中断）
     // v368：改读 per-item restDatesOfType（v363 起休息日写在 streak 条目里，此前只读旧 sportRest 致新休息日不上色）；月经假走粉色、病假/年度假期走 hcls
     const calRestSet = new Set([].concat(restDatesOfType('sport'), S.get('sportRest', []) || [])); // 日历休息集：排除月经假（粉色 menstrualSet）；病假走专属蓝色
     const todayIsRest = restDatesOfType('sport').indexOf(todayStr()) >= 0;

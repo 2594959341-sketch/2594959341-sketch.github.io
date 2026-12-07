@@ -54,6 +54,7 @@ const Streak = {
     if (item.type === 'group') return this.groupCovered(item, date); // 上级火花（v437）：板块内所有在用子项当天都覆盖才算重叠续上
     if (typeof isAnnualLeave === 'function' && isAnnualLeave(date)) return true; // v458 年假：全局保护所有板块
     if (isSickLeave(date)) return true; // 病假：保护所有板块续火花，等同月经假/年度假期
+    if (typeof isFriendLeave === 'function' && isFriendLeave(date)) return true; // v471 朋友假/事假：同病假，保护所有板块续火花
     if (isAnnualHoliday(date)) return true; // 年度固定假期（生日/纪念日）：全局保护所有板块续火花，等同月经假
     if ((S.get('menstrualRest', []) || []).indexOf(date) >= 0) return true; // 月经假：保护所有板块续火花
     if (item.type === 'kg' && typeof isExamDay === 'function' && isExamDay(date)) return true; // 考试日：保护备考板块续火花（不要求打卡也不中断）
@@ -465,14 +466,15 @@ const Streak = {
     stat.innerHTML = `连续 <b>${this.curStreak(item)}</b> 天 · 补签卡 ×<b>${this.makeupAvail(item)}</b> · 打卡满 30 天得 1 张`;
     box.appendChild(stat);
     const grid = document.createElement('div'); grid.className = 'stk-days'; box.appendChild(grid);
-    const catRest = ds => isAnnualHoliday(ds) || isSickLeave(ds);
+    const catRest = ds => isAnnualHoliday(ds) || isSickLeave(ds) || (typeof isFriendLeave === 'function' && isFriendLeave(ds));
     for (let dd = 1; dd <= dim; dd++) {
       const ds = ym + '-' + String(dd).padStart(2, '0');
       const done = this.isDone(item, ds);
       const mens = (S.get('menstrualRest', []) || []).indexOf(ds) >= 0;
       const sick = isSickLeave(ds);
+      const friend = typeof isFriendLeave === 'function' && isFriendLeave(ds);
       const ahRaw = annualHolidayType(ds);
-      const ah = (!sick && (ahRaw === 'birth' || ahRaw === 'anni')) ? ahRaw : null;
+      const ah = (!sick && !friend && (ahRaw === 'birth' || ahRaw === 'anni')) ? ahRaw : null;
       const rest = !!(item.rest && item.rest[ds]) || catRest(ds);
       const annual = typeof isAnnualLeave === 'function' && isAnnualLeave(ds);
       const minimum = !!(item.minimum && item.minimum[ds]);
@@ -480,10 +482,10 @@ const Streak = {
       // 考试日：仅备考(kg)板块，底层逻辑同假期（保护续火花、不要求打卡），但显示成考试日配色而非「已完成」标记
       const exam = item.type === 'kg' && typeof isExamDay === 'function' && isExamDay(ds);
       // v368：假期全员上色——月经假粉、病假蓝、生日黄、纪念日紫（原先只出文字标签不上色）
-      const cls = mu ? 'mu' : sick ? 'sick' : ah ? ah : mens ? 'mens' : exam ? 'exam' : annual ? 'annual' : rest ? 'rest' : minimum ? 'minimum' : done ? 'done' : 'gap';
+      const cls = mu ? 'mu' : sick ? 'sick' : friend ? 'friend' : ah ? ah : mens ? 'mens' : exam ? 'exam' : annual ? 'annual' : rest ? 'rest' : minimum ? 'minimum' : done ? 'done' : 'gap';
       const cell = document.createElement('div');
       cell.className = 'stk-day ' + cls;
-      const lab = mu ? '补' : sick ? '病' : ah === 'birth' ? '诞' : ah === 'anni' ? '念' : mens ? '经' : exam ? '考' : annual ? '年' : rest ? '休' : minimum ? '保' : done ? '✓' : '';
+      const lab = mu ? '补' : sick ? '病' : friend ? '友' : ah === 'birth' ? '诞' : ah === 'anni' ? '念' : mens ? '经' : exam ? '考' : annual ? '年' : rest ? '休' : minimum ? '保' : done ? '✓' : '';
       cell.innerHTML = `<span class="d">${dd}</span>${lab ? '<span class="mk">' + lab + '</span>' : ''}`;
       cell.onclick = () => this.toggleDay(item, ds, cls, box);
       grid.appendChild(cell);
@@ -597,6 +599,7 @@ const Streak = {
       if (mensSet.has(ds)) { toast('当日为月经假，已是休息，无需补签'); return; }
       // v368：病假/年度假期格子同样禁止补签（此前会掉进补签分支误发卡）
       if (isSickLeave(ds)) { toast('当日为病假，已是休息，无需补签'); return; }
+      if (typeof isFriendLeave === 'function' && isFriendLeave(ds)) { toast('当日为朋友假，已是休息，无需补签'); return; }
       if (isAnnualHoliday(ds)) { toast('当日为' + annualHolidayLabel(ds) + '，自动休息，无需补签'); return; }
       if (it.type === 'kg' && typeof isExamDay === 'function' && isExamDay(ds)) { toast('当日为考试日，已自动跳过，无需补签'); return; }
       const covCat = !!(item.rest && item.rest[ds]);
