@@ -81,7 +81,7 @@ const Daily = {
     return this.catFromLink(link);
   },
   catBase(cat) { return (cat && cat.indexOf('g:') === 0) ? 'growth' : cat; },
-  GROWTH_AREA_ICON: { '阅读': 'book', '英语': 'globe', '写作': 'pen', 'AI': 'sparkle', '理财': 'money', '语法': 'book' },
+  GROWTH_AREA_ICON: { '阅读': 'book', '英语': 'globe', '写作': 'pen', 'AI': 'sparkle', '理财': 'money', '语法': 'book', '每日英语听力': 'globe' },
   catEmoji(cat) {
     if (cat && cat.indexOf('g:') === 0) {
       const nm = this.GROWTH_AREA_ICON[cat.slice(2)];
@@ -455,7 +455,7 @@ const Daily = {
     if (!ga.includes('英语')) opts.push(`<option value="growth:english"${sel === 'growth:english' ? ' selected' : ''}>英语（多邻国·技能）</option>`);
     if (!ga.includes('多邻国')) opts.push(`<option value="growth:多邻国"${sel === 'growth:多邻国' ? ' selected' : ''}>多邻国</option>`);
     if (!ga.includes('墨墨')) opts.push(`<option value="growth:墨墨"${sel === 'growth:墨墨' ? ' selected' : ''}>墨墨</option>`);
-    if (!ga.includes('炭炭')) opts.push(`<option value="growth:炭炭"${sel === 'growth:炭炭' ? ' selected' : ''}>炭炭</option>`);
+    if (!ga.includes('每日英语听力')) opts.push(`<option value="growth:每日英语听力"${sel === 'growth:每日英语听力' ? ' selected' : ''}>每日英语听力</option>`);
     if (!ga.includes('语法')) opts.push(`<option value="growth:语法"${sel === 'growth:语法' ? ' selected' : ''}>语法（英语兔 29 讲）</option>`);
     opts.push('</optgroup>');
     // 阅读独立成组，便于从每日计划直接关联（阅读有专属页面与续火花）
@@ -592,6 +592,18 @@ const Daily = {
             else T.data[date] = { time: 0, _seed: 1 }; // 只打卡没填时长：如实标「已练·未记时长」
             T.updated = todayStr(); S.set('mumu_tantan', T);
             if (window.Streak && window.Streak.refreshFromTantan) window.Streak.refreshFromTantan();
+          } catch (e) {}
+        }
+        if (area === '每日英语听力') {
+          // v472：每日英语听力只记时长，写入本地记录并驱动对应火花
+          try {
+            const E = S.get('mumu_englisten', null) || { updated: '', data: {} };
+            if (!E.data) E.data = {};
+            const _em = (extra && extra.minutes != null) ? Number(extra.minutes) || 0 : 0;
+            if (_em) E.data[date] = { time: _em };
+            else E.data[date] = { time: 0, _seed: 1 };
+            E.updated = todayStr(); S.set('mumu_englisten', E);
+            if (window.Streak && window.Streak.refreshFromEngListen) window.Streak.refreshFromEngListen();
           } catch (e) {}
         }
       } else if (mod === 'travel') {
@@ -1482,16 +1494,31 @@ const Daily = {
     minp.onkeydown = e => { if (e.key === 'Enter') ok(); };
     deltap.onkeydown = e => { if (e.key === 'Enter') ok(); };
   },
+  // v472：墨墨完成方式按当天新学词数自动判定（>=15 标准，不足 15 保底），不再手动选
+  bbdcModeFor(t, date) {
+    let learn = 0;
+    if (t && t.bbdcLearn != null) learn = Number(t.bbdcLearn) || 0;
+    else {
+      const B = S.get('mumu_bbdc', null) || {};
+      const rec = ((B && B.data) || {})[date] || {};
+      learn = Number(rec.learn) || 0;
+    }
+    return learn >= 15 ? 'standard' : 'minimum';
+  },
   // 墨墨任务完成前：记录 本次时长 / 新学 / 复习，写入本地墨墨记录（面板与续火花同源）
   requireBbdcInfo(t, date, onConfirm) {
+    this._cmMode = this.bbdcModeFor(t, date);
     if (t.bbdcMin != null) { onConfirm(); return; }
     const def = (t.extra && t.extra.minutes) || t.estMin || '';
+    const B0 = S.get('mumu_bbdc', null) || {};
+    const rec0 = ((B0 && B0.data) || {})[date] || {};
+    const defLearn = t.bbdcLearn != null ? t.bbdcLearn : (Number(rec0.learn) || 0);
+    const defReview = t.bbdcReview != null ? t.bbdcReview : (Number(rec0.review) || 0);
     openModal(`<button class="close-x" onclick="closeModal()">×</button><h3>${icon('book',18)} 记录墨墨</h3>
       <div class="muted" style="margin-bottom:10px">「${esc(t.title)}」今天背了多少？</div>
       <div class="form-row"><label>学习时长（分钟）</label><input id="bbdcMinInput" type="text" inputmode="numeric" style="direction:ltr" value="${def}" placeholder="如实填，比如 20" autofocus></div>
-      <div class="form-row"><label>新学词数（没学填 0）</label><input id="bbdcLearnInput" type="text" inputmode="numeric" style="direction:ltr" value="0"></div>
-      <div class="form-row"><label>复习词数（没复习填 0）</label><input id="bbdcReviewInput" type="text" inputmode="numeric" style="direction:ltr" value="0"></div>
-      ${this._completionModeHTML()}
+      <div class="form-row"><label>新学词数（没学填 0）</label><input id="bbdcLearnInput" type="text" inputmode="numeric" style="direction:ltr" value="${defLearn}"></div>
+      <div class="form-row"><label>复习词数（没复习填 0）</label><input id="bbdcReviewInput" type="text" inputmode="numeric" style="direction:ltr" value="${defReview}"></div>
       <button class="btn" id="bbdcOk" style="width:100%">保存并继续</button>`);
     const minp = document.getElementById('bbdcMinInput');
     const ok = () => {
@@ -1500,6 +1527,7 @@ const Daily = {
       t.bbdcMin = m;
       t.bbdcLearn = Math.max(0, Number(document.getElementById('bbdcLearnInput').value) || 0);
       t.bbdcReview = Math.max(0, Number(document.getElementById('bbdcReviewInput').value) || 0);
+      this._cmMode = t.bbdcLearn >= 15 ? 'standard' : 'minimum';
       const arr = this.list(date); const tt = arr.find(x => x.id === t.id);
       if (tt) { tt.bbdcMin = t.bbdcMin; tt.bbdcLearn = t.bbdcLearn; tt.bbdcReview = t.bbdcReview; } this.setList(date, arr);
       closeModal(); onConfirm();
@@ -1526,6 +1554,27 @@ const Daily = {
       closeModal(); onConfirm();
     };
     document.getElementById('ttOk').onclick = ok;
+    minp.onkeydown = e => { if (e.key === 'Enter') ok(); };
+  },
+  // v472 每日英语听力任务完成前：只记练习时长，写入本地记录（面板与续火花同源）
+  requireEngListenInfo(t, date, onConfirm) {
+    if (t.listenMin != null) { onConfirm(); return; }
+    const def = (t.extra && t.extra.minutes) || t.estMin || '';
+    openModal(`<button class="close-x" onclick="closeModal()">×</button><h3>${icon('globe',18)} 记录每日英语听力</h3>
+      <div class="muted" style="margin-bottom:10px">「${esc(t.title)}」今天练了多久？</div>
+      <div class="form-row"><label>练习时长（分钟）</label><input id="elMinInput" type="text" inputmode="numeric" style="direction:ltr" value="${def}" placeholder="如实填，比如 20" autofocus></div>
+      ${this._completionModeHTML()}
+      <button class="btn" id="elOk" style="width:100%">保存并继续</button>`);
+    const minp = document.getElementById('elMinInput');
+    const ok = () => {
+      const m = Number(minp.value);
+      if (minp.value === '' || isNaN(Number(minp.value)) || Number(minp.value) < 0) return toast('填一下今天练了多少分钟吧～');
+      t.listenMin = m;
+      const arr = this.list(date); const tt = arr.find(x => x.id === t.id);
+      if (tt) { tt.listenMin = t.listenMin; } this.setList(date, arr);
+      closeModal(); onConfirm();
+    };
+    document.getElementById('elOk').onclick = ok;
     minp.onkeydown = e => { if (e.key === 'Enter') ok(); };
   },
   // v458 完成方式选择：标准 / 保底（保底续火但不计入连续天数）
@@ -1568,7 +1617,7 @@ const Daily = {
     if (t.cat === 'growth' && this.growthArea(t.link) === '英语') return this.requireEngInfo(t, date, onConfirm);
     if (t.cat === 'growth' && this.growthArea(t.link) === '多邻国') return this.requireEngInfo(t, date, onConfirm);
     if (t.cat === 'growth' && this.growthArea(t.link) === '墨墨') return this.requireBbdcInfo(t, date, onConfirm);
-    if (t.cat === 'growth' && this.growthArea(t.link) === '炭炭') return this.requireTantanInfo(t, date, onConfirm);
+    if (t.cat === 'growth' && this.growthArea(t.link) === '每日英语听力') return this.requireEngListenInfo(t, date, onConfirm);
     if (t.cat === 'growth' && this.growthArea(t.link) === '阅读') return this.requireReadInfo(t, date, onConfirm);
     if (t.cat === 'growth' && this.growthArea(t.link) === '语法') return this.requireGrammarInfo(t, date, onConfirm);
     if (t.link === 'work:write') return this.requireWriteInfo(t, date, onConfirm);
@@ -1663,7 +1712,7 @@ const Daily = {
         else if (t.cat === 'sport') extra = { minutes: t.sportMin || 10, feel: t.sportFeel || '适中' };
         else if (this.growthArea(t.link) === '英语' || this.growthArea(t.link) === '多邻国') extra = { minutes: (t.engMin != null ? t.engMin : (extra && extra.minutes) || 20), delta: (t.engDelta != null ? t.engDelta : 0) };
         else if (this.growthArea(t.link) === '墨墨') extra = { minutes: (t.bbdcMin != null ? t.bbdcMin : (extra && extra.minutes) || 20), learn: t.bbdcLearn || 0, review: t.bbdcReview || 0 };
-        else if (this.growthArea(t.link) === '炭炭') extra = { minutes: (t.tantanMin != null ? t.tantanMin : (extra && extra.minutes) || 20) };
+        else if (this.growthArea(t.link) === '每日英语听力') extra = { minutes: (t.listenMin != null ? t.listenMin : (extra && extra.minutes) || 20) };
         else if (this.growthArea(t.link) === '阅读') extra = { book: t.readBook, pages: t.readPages || '', minutes: t.readMin != null ? t.readMin : 20, cat: t.readCat || '', finished: t.readFinished };
         else if (this.growthArea(t.link) === '语法') extra = { minutes: t.grammarMin != null ? t.grammarMin : ((extra && extra.minutes) || 20), lesson: t.grammarLesson, where: t.grammarWhere || '' };
         else if (t.link === 'work:write') extra = { book: t.writeBook, content: t.writeContent, words: t.writeWords, kind: t.writeKind };
@@ -1681,7 +1730,7 @@ const Daily = {
     if (t.cat === 'growth' && this.growthArea(t.link) === '英语') { this.promptMoveLoad(t, date); return; }
     if (t.cat === 'growth' && this.growthArea(t.link) === '多邻国') { this.promptMoveLoad(t, date); return; }
     if (t.cat === 'growth' && this.growthArea(t.link) === '墨墨') { this.promptMoveLoad(t, date); return; }
-    if (t.cat === 'growth' && this.growthArea(t.link) === '炭炭') { this.promptMoveLoad(t, date); return; }
+    if (t.cat === 'growth' && this.growthArea(t.link) === '每日英语听力') { this.promptMoveLoad(t, date); return; }
     if (t.cat === 'growth' && this.growthArea(t.link) === '阅读') { this.promptMoveLoad(t, date); return; }
     if (t.cat === 'growth' && this.growthArea(t.link) === '语法') { this.promptMoveLoad(t, date); return; }
     if (t.link === 'work:write') { this.promptMoveLoad(t, date); return; }
@@ -2713,7 +2762,7 @@ const Daily = {
         if (t.cat === 'kaogong') extra = this._kgExtra(t);
         else if (t.cat === 'sport') extra = { minutes: t.sportMin || 10, feel: t.sportFeel || '适中' };
         else if (this.growthArea(t.link) === '英语') extra = { minutes: (t.engMin != null ? t.engMin : (extra && extra.minutes) || 20), delta: (t.engDelta != null ? t.engDelta : 0) };
-        else if (this.growthArea(t.link) === '炭炭') extra = { minutes: (t.tantanMin != null ? t.tantanMin : (extra && extra.minutes) || 20) };
+        else if (this.growthArea(t.link) === '每日英语听力') extra = { minutes: (t.listenMin != null ? t.listenMin : (extra && extra.minutes) || 20) };
         else if (this.growthArea(t.link) === '语法') extra = { minutes: (t.grammarMin != null ? t.grammarMin : (extra && extra.minutes) || 20), lesson: t.grammarLesson || (extra && extra.lesson), where: t.grammarWhere || (extra && extra.where) || '' };
         t.manualDone = true; t.doneAt = Date.now(); save();
         if (t.link) this.pushToColumn(date, t.link, t.title, t.linkApp, extra, t.srcId || t.id);
@@ -2722,7 +2771,7 @@ const Daily = {
       if (t.cat === 'kaogong' && t.actMin == null) this.requireActMin(t, date, fin);
       else if (t.cat === 'sport' && t.sportMin == null) this.requireSportInfo(t, date, fin);
       else if (t.cat === 'growth' && this.growthArea(t.link) === '英语' && t.engMin == null) this.requireEngInfo(t, date, fin);
-      else if (t.cat === 'growth' && this.growthArea(t.link) === '炭炭' && t.tantanMin == null) this.requireTantanInfo(t, date, fin);
+      else if (t.cat === 'growth' && this.growthArea(t.link) === '每日英语听力' && t.listenMin == null) this.requireEngListenInfo(t, date, fin);
       else if (t.cat === 'growth' && this.growthArea(t.link) === '语法' && t.grammarLesson == null) this.requireGrammarInfo(t, date, fin);
       else fin();
     };

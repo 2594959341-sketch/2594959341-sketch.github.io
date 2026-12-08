@@ -23,6 +23,27 @@ const sportNorm = p => {
 const Streak = {
   KEY: 'mumu_streak',
   _cache: null,
+  // v472：炭炭 / 语法火花下线但数据保留；设置里可恢复炭炭
+  ARCHIVED: ['growth:炭炭', 'growth:语法'],
+  RESTORE_KEY: 'mumu_sparkRestore',
+  ARCHIVE_SEED: {
+    'growth:炭炭': { id: 'growth:炭炭', type: 'custom', name: '炭炭', ref: '炭炭', parent: 'group:english', auto: 1 },
+    'growth:语法': { id: 'growth:语法', type: 'growth', name: '语法', ref: '语法', parent: 'group:english' }
+  },
+  restored(id) { const r = S.get(this.RESTORE_KEY, {}) || {}; return !!r[id]; },
+  restoreSpark(id) {
+    if (this.ARCHIVED.indexOf(id) < 0) return false;
+    const r = S.get(this.RESTORE_KEY, {}) || {};
+    r[id] = 1; S.set(this.RESTORE_KEY, r);
+    const d = this.data();
+    d.items = d.items || [];
+    const seed = this.ARCHIVE_SEED[id];
+    if (seed && !d.items.some(function (x) { return x.id === id; })) {
+      d.items.push(Object.assign({ makeup: 0, rest: {}, madeup: {}, done: {}, parent: null }, seed));
+    }
+    this.save(d); this._cache = null;
+    return true;
+  },
   data() { if (!this._cache) this._cache = S.get(this.KEY, { items: [] }); return this._cache; },
   save(d) { S.set(this.KEY, d); this._cache = d; },
 
@@ -114,6 +135,7 @@ const Streak = {
     if (_oldBB) { _oldBB.id = 'growth:墨墨'; _oldBB.name = '墨墨'; _oldBB.ref = '墨墨'; _oldBB.auto = 1; byId['growth:墨墨'] = _oldBB; delete byId['growth:不背单词']; }
     const _duoIt = byId['growth:多邻国']; if (_duoIt) _duoIt.auto = 1;
     const _ttIt = byId['growth:炭炭']; if (_ttIt) _ttIt.auto = 1;
+    const _elIt = byId['growth:每日英语听力']; if (_elIt) _elIt.auto = 1;
     const _gl = S.get('growthLogs', {}); let _glDirty = false;
     Object.keys(_gl).forEach(_d => (_gl[_d] || []).forEach(_l => { if (_l && _l.area === '不背单词') { _l.area = '墨墨'; _glDirty = true; } }));
     if (_glDirty) S.set('growthLogs', _gl);
@@ -136,8 +158,7 @@ const Streak = {
       { id: 'read:all', type: 'read', name: '阅读', parent: 'group:growth' },
       { id: 'growth:多邻国', type: 'custom', name: '多邻国', ref: '多邻国', parent: 'group:english', auto: 1 },
       { id: 'growth:墨墨', type: 'custom', name: '墨墨', ref: '墨墨', parent: 'group:english', auto: 1 },
-      { id: 'growth:炭炭', type: 'custom', name: '炭炭', ref: '炭炭', parent: 'group:english', auto: 1 },
-      { id: 'growth:语法', type: 'custom', name: '语法', ref: '语法', parent: 'group:english', auto: 1 },
+      { id: 'growth:每日英语听力', type: 'custom', name: '每日英语听力', ref: '每日英语听力', parent: 'group:english', auto: 1 },
       { id: 'work:game', type: 'work', sub: 'game', name: '游戏', ref: '' },
       { id: 'work:write', type: 'work', sub: 'write', name: '写作', ref: '' },
       { id: 'kg:言语', type: 'kg', name: '言语', ref: '言语', parent: 'group:gongbian' },
@@ -148,10 +169,13 @@ const Streak = {
       { id: 'sport:大小脸改善', type: 'sport', name: '大小脸改善', ref: '大小脸改善' },
       { id: 'sport:天鹅颈', type: 'sport', name: '天鹅颈', ref: '天鹅颈' }
     ];
-    seed.forEach(s => { if (!byId[s.id]) { byId[s.id] = Object.assign(base(), s); d.items.push(byId[s.id]); } });
+    seed.forEach(s => {
+      if (this.ARCHIVED.indexOf(s.id) >= 0 && !this.restored(s.id)) return;
+      if (!byId[s.id]) { byId[s.id] = Object.assign(base(), s); d.items.push(byId[s.id]); }
+    });
     // v361：拆分「创作」火花为「游戏」+「写作」，移除旧的合并项（避免多出一张「创作」卡）
     if (byId['work']) { delete byId['work']; }
-    d.items = d.items.filter(x => x.id !== 'work');
+    d.items = d.items.filter(x => x.id !== 'work' && !(this.ARCHIVED.indexOf(x.id) >= 0 && !this.restored(x.id)));
     // 自动发现：学习各科目、运动各项目（日志里出现过就进续火花，后续新增项目自动进入）
     const kgSubs = {};
     Object.values(S.get('kgLogs', {}) || {}).forEach(arr => (arr || []).forEach(l => { if (l.subject) kgSubs[kgNorm(l.subject)] = 1; }));
@@ -245,7 +269,7 @@ const Streak = {
     if (!d._heal1104b) {
       d._heal1104b = 1;
       (d.items || []).forEach(it => {
-        if (it.type === 'group' || it.id === 'growth:炭炭') return; // v443：炭炭是新增项，别被历史补火误标成「在用」
+        if (it.type === 'group' || it.id === 'growth:每日英语听力') return; // v472：新项别被历史补火误标成「在用」
         if (!this.covered(it, '2026-11-04')) { it.rest = it.rest || {}; it.rest['2026-11-04'] = 1; }
         if (it.rest && it.rest['2026-11-04']) { it.pass = it.pass || {}; it.pass['2026-11-04'] = 1; }
       });
@@ -325,6 +349,16 @@ const Streak = {
     it.done = {};
     const data = (S.get('mumu_tantan', null) || {}).data || {};
     Object.keys(data).forEach(dt => { const v = data[dt]; if (v && (v.time > 0 || v.talk > 0 || v.review > 0 || v._seed)) it.done[dt] = 1; });
+    this.save(d);
+  },
+  // v472：每日英语听力火花由 mumu_englisten 数据重建
+  refreshFromEngListen() {
+    const d = this.data();
+    const it = d.items.find(x => x.id === 'growth:每日英语听力');
+    if (!it) return;
+    it.done = {};
+    const data = (S.get('mumu_englisten', null) || {}).data || {};
+    Object.keys(data).forEach(dt => { const v = data[dt]; if (v && (v.time > 0 || v._seed)) it.done[dt] = 1; });
     this.save(d);
   },
   // 休息日规则（按项目维度）：v458 一周 <=2、一月 <=8

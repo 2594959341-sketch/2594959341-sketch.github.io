@@ -548,6 +548,32 @@ function openExamDayDialog(root) {
     };
   });
 }
+// v472 设置页「数据归档」：已下线模块的数据仍保留，可查看或恢复炭炭火花
+function openDataArchiveDialog(root) {
+  var tanData = ((S.get('mumu_tantan', null) || {}).data) || {};
+  var tanDays = Object.keys(tanData).length;
+  var gram = S.get('mumu_grammar', null) || {};
+  var lessons = gram.lessons || {};
+  var gramDone = Object.keys(lessons).filter(function (k) { return !!(lessons[k] && lessons[k].done); }).length;
+  var listenDays = Object.keys(((S.get('mumu_englisten', null) || {}).data) || {}).length;
+  var tanRestored = !!(window.Streak && window.Streak.restored && window.Streak.restored('growth:炭炭'));
+  openModal('<button class="close-x" onclick="closeModal()">×</button><h3>数据归档</h3>'
+    + '<div class="setting-row" style="margin:0"><div><div class="setting-label">炭炭 · 口语</div><div class="setting-desc" style="font-size:11px">' + tanDays + ' 天记录 · 火花已下线，数据保留</div></div><div class="setting-actions"><button class="btn sm ghost" data-arcview="tantan">查看</button>' + (tanRestored ? '' : '<button class="btn sm ghost" id="arcRestore">恢复火花</button>') + '</div></div>'
+    + '<div class="setting-row" style="margin:0"><div><div class="setting-label">英语语法</div><div class="setting-desc" style="font-size:11px">' + gramDone + '/29 讲进度 · 已取消火花，数据保留</div></div></div>'
+    + '<div class="setting-row" style="margin:0"><div><div class="setting-label">每日英语听力</div><div class="setting-desc" style="font-size:11px">' + listenDays + ' 天记录 · 在用模块</div></div></div>');
+  var view = document.querySelector('[data-arcview="tantan"]');
+  if (view) view.onclick = function () {
+    closeModal();
+    if (window.Growth && window.App) { window.Growth.engTab = 'tantan'; window.App.go('growth:english'); }
+  };
+  var rs = document.getElementById('arcRestore');
+  if (rs) rs.onclick = function () {
+    if (!confirm('恢复炭炭火花？之后的打卡会重新点亮它。')) return;
+    if (window.Streak && window.Streak.restoreSpark) window.Streak.restoreSpark('growth:炭炭');
+    closeModal(); toast('炭炭火花已恢复');
+    if (window.App && window.App.renderSettings) window.App.renderSettings(root);
+  };
+}
 // 假期说明折叠（全局委托，一次绑定）
 (function () {
   function hlToggle(e) { var h = e.target.closest ? e.target.closest('.hl-head') : null; if (!h) return; var b = h.parentElement.querySelector('.hl-body'); if (!b) return; var open = b.style.display !== 'none'; b.style.display = open ? 'none' : ''; var c = h.querySelector('.hl-caret'); if (c) c.textContent = open ? '▾' : '▸'; }
@@ -707,7 +733,7 @@ var TXT_KEY_NAMES = {
   srItems:'自救计划专项', selfRescue:'自救计划', mumu_chat:'枝枝对话记录',
   transcribe:'转写记录', ideas:'灵感/idea', recharge:'充电记录', funLogs:'娱乐记录',
   mumu_goals:'目标（年/月/周/日）', mumu_streak:'火花数据', taskLoad:'任务精力设置',
-  loadCap:'每日精力上限', name:'用户名', mumu_bbdc:'不背单词记录', mumu_tantan:'炭炭记录',
+  loadCap:'每日精力上限', name:'用户名', mumu_bbdc:'不背单词记录', mumu_tantan:'炭炭记录（已归档）', mumu_englisten:'每日英语听力记录',
   menstrualRest:'月经假日期', sickLeave:'病假日期', friendLeave:'朋友假日期', friendLeaveReasons:'朋友假理由', examDates:'考试日', annualLeave:'年假日期',
   workRest:'创作休息日', sportRest:'运动休息日', kgRest:'备考休息日',
   mumu_skillLogs:'技能打卡', growthAreas:'成长领域', mumu_skillLevels:'技能等级',

@@ -60,9 +60,9 @@ const Growth = {
       if (this.sub === 'english') {
         root.innerHTML = `<div id="gwBody"></div>`;
         const body = root.querySelector('#gwBody');
-        const engTab = ['home', 'duo', 'bbdc', 'tantan', 'grammar'].indexOf(this.engTab) >= 0 ? this.engTab : 'home';
+        const engTab = ['home', 'duo', 'bbdc', 'listen', 'grammar', 'tantan'].indexOf(this.engTab) >= 0 ? this.engTab : 'home';
         this.engTab = engTab;
-        const tabs = [['home', icon('home', 17)], ['duo', '多邻国'], ['bbdc', '墨墨'], ['tantan', '炭炭'], ['grammar', '语法']];
+        const tabs = [['home', icon('home', 17)], ['duo', '多邻国'], ['bbdc', '墨墨'], ['listen', '每日英语听力'], ['grammar', '语法']];
         body.innerHTML = `<div class="eng-page-head"><button class="icon-btn eng-page-back" id="engPageBack" title="返回">${icon('chevronLeft', 20)}</button></div>` +
           `<div class="subnav eng-tabs">${tabs.map(([k, l]) => `<button class="${engTab === k ? 'on' : ''}" data-etab="${k}" title="${k === 'home' ? '主页面' : l}">${l}</button>`).join('')}</div>` +
           '<div id="engMount"></div>';
@@ -71,7 +71,7 @@ const Growth = {
         const mount = body.querySelector('#engMount');
         if (engTab === 'duo') { if (window.DUO) window.DUO.render(mount); }
         else if (engTab === 'bbdc') { if (window.BBDC) window.BBDC.render(mount); }
-        else if (engTab === 'tantan') { if (window.TANTAN) window.TANTAN.render(mount); }
+        else if (engTab === 'listen') { if (window.ENGLISTEN) window.ENGLISTEN.render(mount); }
         else if (engTab === 'grammar') { if (window.GRAMMAR) window.GRAMMAR.render(mount); }
         else { mount.innerHTML = this.englishHome(recs.items); this.bindEnglishHome(root, mount); }
         return;
@@ -1647,7 +1647,7 @@ const Growth = {
   engOverview() {
     const today = todayStr();
     const active = new Set();
-    let duoMin = 0, bbdcMin = 0, tanMin = 0, skillMin = 0;
+    let duoMin = 0, bbdcMin = 0, tanMin = 0, listenMin = 0, skillMin = 0;
     // 多邻国（每日计划打卡与本页面共用同一份 dailyLog）
     const dl = (S.get('engProgress', null) || {}).dailyLog || {};
     Object.keys(dl).forEach(d => {
@@ -1666,8 +1666,15 @@ const Growth = {
     const tan = (S.get('mumu_tantan', null) || {}).data || {};
     Object.keys(tan).forEach(d => {
       const v = tan[d] || {}; const m = Number(v.time) || 0;
-      if (m || v.talk || v.review || v._seed) active.add(d);
+      // 炭炭已归档：保留数据展示，但不计入在用评级活跃天
       tanMin += m;
+    });
+    // 每日英语听力（v472 替代炭炭成为在用的口语渠道）
+    const el = (S.get('mumu_englisten', null) || {}).data || {};
+    Object.keys(el).forEach(d => {
+      const v = el[d] || {}; const m = Number(v.time) || 0;
+      if (m || v._seed) active.add(d);
+      listenMin += m;
     });
     // 其他英语技能打卡（排除多邻国打卡，避免与上面重复计时）
     const sk = S.get('mumu_skillLogs', {}) || {};
@@ -1692,11 +1699,11 @@ const Growth = {
     const showDone = shows.reduce((s, x) => s + (Number(x.done) || 0), 0);
     let active30 = 0;
     for (let i = 0; i < 30; i++) { if (active.has(addDays(today, -i))) active30++; }
-    const totalMin = duoMin + bbdcMin + tanMin + skillMin;
+    const totalMin = duoMin + bbdcMin + listenMin + skillMin; // 炭炭已归档，不计入在用评级
     const chans = [];
     if (Object.keys(dl).length) chans.push('duo');
     if (Object.keys(bbdc).length) chans.push('bbdc');
-    if (Object.keys(tan).length) chans.push('tantan');
+    if (Object.keys(el).length) chans.push('listen');
     if (gramDone) chans.push('grammar');
     if (showDone) chans.push('show');
     const cont = Math.min(35, Math.round(active30 / 30 * 35));
@@ -1704,7 +1711,7 @@ const Growth = {
     const cover = Math.min(15, Math.round(chans.length / 5 * 15));
     const apply = Math.min(25, Math.round(gramDone / 29 * 15) + Math.min(10, Math.round(showDone / 20 * 10)));
     const total = Math.min(100, cont + volume + cover + apply);
-    return { active, active30, totalMin, duoMin, bbdcMin, tanMin, skillMin, gramDone, showDone, chans, cont, volume, cover, apply, total };
+    return { active, active30, totalMin, duoMin, bbdcMin, tanMin, listenMin, skillMin, gramDone, showDone, chans, cont, volume, cover, apply, total };
   },
   engLevelOf(total) {
     const LV = [
@@ -1721,7 +1728,7 @@ const Growth = {
     const lv = this.engLevelOf(o.total);
     const recs = (allRecs || []).map((r, i) => ({ r, i })).filter(x => x.r.area === '英语');
     const dim = (name, got, max) => `<div class="eng-dim"><span>${name}</span><div class="eng-dim-bar"><i style="width:${max ? Math.round(got / max * 100) : 0}%"></i></div><b>${got}/${max}</b></div>`;
-    const chLabel = { duo: '多邻国', bbdc: '墨墨', tantan: '炭炭', grammar: '语法', show: '美剧' };
+    const chLabel = { duo: '多邻国', bbdc: '墨墨', listen: '每日英语听力', grammar: '语法', show: '美剧' };
     const chanHTML = o.chans.length ? o.chans.map(k => `<span class="eng-chan">${chLabel[k]}</span>`).join('') : '<span class="muted">还没有渠道数据</span>';
     const shows = S.get('engShows', []) || [];
     return `<div class="eng-home">
@@ -1747,7 +1754,7 @@ const Growth = {
         <div class="eng-lines">
           <div><span>多邻国</span><b>${o.duoMin} 分钟</b></div>
           <div><span>墨墨</span><b>${o.bbdcMin} 分钟</b></div>
-          <div><span>炭炭</span><b>${o.tanMin} 分钟</b></div>
+          <div><span>每日英语听力</span><b>${o.listenMin} 分钟</b></div>
           <div><span>其他英语打卡</span><b>${o.skillMin} 分钟</b></div>
           <div><span>美剧</span><b>${o.showDone} 集</b></div>
         </div>
