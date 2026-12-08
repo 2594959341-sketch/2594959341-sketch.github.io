@@ -555,12 +555,10 @@ function openDataArchiveDialog(root) {
   var gram = S.get('mumu_grammar', null) || {};
   var lessons = gram.lessons || {};
   var gramDone = Object.keys(lessons).filter(function (k) { return !!(lessons[k] && lessons[k].done); }).length;
-  var listenDays = Object.keys(((S.get('mumu_englisten', null) || {}).data) || {}).length;
   var tanRestored = !!(window.Streak && window.Streak.restored && window.Streak.restored('growth:炭炭'));
   openModal('<button class="close-x" onclick="closeModal()">×</button><h3>数据归档</h3>'
     + '<div class="setting-row" style="margin:0"><div><div class="setting-label">炭炭 · 口语</div><div class="setting-desc" style="font-size:11px">' + tanDays + ' 天记录 · 火花已下线，数据保留</div></div><div class="setting-actions"><button class="btn sm ghost" data-arcview="tantan">查看</button>' + (tanRestored ? '' : '<button class="btn sm ghost" id="arcRestore">恢复火花</button>') + '</div></div>'
-    + '<div class="setting-row" style="margin:0"><div><div class="setting-label">英语语法</div><div class="setting-desc" style="font-size:11px">' + gramDone + '/29 讲进度 · 已取消火花，数据保留</div></div></div>'
-    + '<div class="setting-row" style="margin:0"><div><div class="setting-label">每日英语听力</div><div class="setting-desc" style="font-size:11px">' + listenDays + ' 天记录 · 在用模块</div></div></div>');
+    + '<div class="setting-row" style="margin:0"><div><div class="setting-label">英语语法</div><div class="setting-desc" style="font-size:11px">' + gramDone + '/29 讲进度 · 已取消火花，数据保留</div></div></div>');
   var view = document.querySelector('[data-arcview="tantan"]');
   if (view) view.onclick = function () {
     closeModal();
