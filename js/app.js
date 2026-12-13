@@ -1,5 +1,5 @@
 /* ============ 首页 + 导航 ============ */
-window.APP_VER = 'mumu-v474'; // 当前前端版本（设置页可见，用于确认是否加载到最新代码）
+window.APP_VER = 'mumu-v475'; // 当前前端版本（设置页可见，用于确认是否加载到最新代码）
 const SR_LINKS = [
   { v: 'sport', n: '运动（任意跟练）' },
   { v: 'sport:', n: '运动（具体项目，选后填名）' },
@@ -621,28 +621,12 @@ const App = {
           <div class="setting-actions"><button class="btn sm" id="btnCheckUpdate">检查更新</button></div>
         </div>
         <div class="setting-row">
-          <div><div class="setting-label">${icon('sun',16)} 请病假</div><div class="setting-desc" style="font-size:11px">每月 3 天病假，所有板块连续天数与续火花不受影响</div></div>
-          <div class="setting-actions"><button class="btn sm" id="btnSickLeave">请假</button></div>
-        </div>
-        <div class="setting-row">
-          <div><div class="setting-label">${icon('heart',16)} 朋友假 · 事假</div><div class="setting-desc" style="font-size:11px">每月 3 天，填写理由；见朋友 / 办事无法完成任务时用，所有板块连续天数与续火花不受影响。可把历史病假改成朋友假</div></div>
-          <div class="setting-actions"><button class="btn sm" id="btnFriendLeave">请假 / 改假</button></div>
+          <div><div class="setting-label">${icon('heart',16)} 请假</div><div class="setting-desc" style="font-size:11px">事假、病假、月经假、年假、考试日、调休（每周双休）统一从这里登记，原有规则和数据都不变</div></div>
+          <div class="setting-actions"><button class="btn sm" id="btnLeaveCenter">请假</button></div>
         </div>
         <div class="setting-row">
           <div><div class="setting-label">${icon('clipboard',16)} 数据归档</div><div class="setting-desc" style="font-size:11px">炭炭、英语语法等已下线模块的记录仍保留，可查看或恢复炭炭火花</div></div>
           <div class="setting-actions"><button class="btn sm ghost" id="btnDataArchive">查看</button></div>
-        </div>
-        <div class="setting-row">
-          <div><div class="setting-label">${icon('moon',16)} 请月经假</div><div class="setting-desc" style="font-size:11px">每月最多 2 次、每次连续 2 天（月经约 26-28 天一周期，月初月底各来一次也正常）；所有板块连续天数与续火花不受影响</div></div>
-          <div class="setting-actions"><button class="btn sm" id="btnMensLeave">请假</button></div>
-        </div>
-        <div class="setting-row">
-          <div><div class="setting-label">${icon('target',16)} 考试日</div><div class="setting-desc" style="font-size:11px">登记考试日：当天不安排备考任务，学习连续天数与续火花不受影响</div></div>
-          <div class="setting-actions"><button class="btn sm" id="btnExamDay">登记</button></div>
-        </div>
-        <div class="setting-row">
-          <div><div class="setting-label">${icon('sun',16)} 请年假</div><div class="setting-desc" style="font-size:11px">一按从今天起连休 15 天，全部板块火花照常续上，不占每周 2 天 / 每月 8 天休息额度；假期里想做任务照样记完成</div></div>
-          <div class="setting-actions"><button class="btn sm" id="btnAnnualLeave">请年假</button></div>
         </div>
       </div>`;
     const btnExport = root.querySelector('#btnExport');
@@ -735,27 +719,10 @@ const App = {
         setTimeout(() => location.reload(), 450);
       };
     });
-    const btnSickLeave = root.querySelector('#btnSickLeave');
-    if (btnSickLeave) btnSickLeave.onclick = () => { if (window.openSickLeaveDialog) openSickLeaveDialog(root); };
-    const btnFriendLeave = root.querySelector('#btnFriendLeave');
-    if (btnFriendLeave) btnFriendLeave.onclick = () => { if (window.openFriendLeaveDialog) openFriendLeaveDialog(root); };
+    const btnLeaveCenter = root.querySelector('#btnLeaveCenter');
+    if (btnLeaveCenter) btnLeaveCenter.onclick = () => { if (window.openLeaveCenterDialog) openLeaveCenterDialog(root); };
     const btnDataArchive = root.querySelector('#btnDataArchive');
     if (btnDataArchive) btnDataArchive.onclick = () => { if (window.openDataArchiveDialog) openDataArchiveDialog(root); };
-    const btnMensLeave = root.querySelector('#btnMensLeave');
-    if (btnMensLeave) btnMensLeave.onclick = () => { if (window.openMensLeaveDialog) openMensLeaveDialog(root); };
-    const btnExamDay = root.querySelector('#btnExamDay');
-    if (btnExamDay) btnExamDay.onclick = () => { if (window.openExamDayDialog) openExamDayDialog(root); };
-    const btnAnnualLeave = root.querySelector('#btnAnnualLeave');
-    if (btnAnnualLeave) btnAnnualLeave.onclick = () => {
-      if (!confirm('从今天起连休 15 天？全部板块火花照常续上，假期里也可以照常完成任务。')) return;
-      const arr = S.get('annualLeave', []) || [];
-      const today = todayStr();
-      let added = 0;
-      for (let i = 0; i < 15; i++) { const dt = addDays(today, i); if (arr.indexOf(dt) < 0) { arr.push(dt); added++; } }
-      S.set('annualLeave', arr);
-      toast(added ? ('年假已登记 ' + added + ' 天，好好休息 🌴') : '这 15 天已经请过年假啦');
-      this.renderSettings(root);
-    };
   },
   async openTextExport(rangeDays) {
     const days = rangeDays || 0;

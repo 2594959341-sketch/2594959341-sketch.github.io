@@ -7,8 +7,8 @@
  */
 (function () {
   var THEMES = {
-    cat:   { dir: 'png',   ver: 'mumu-v474' },
-    zhiya: { dir: 'zhiya', ver: 'mumu-v474' }
+    cat:   { dir: 'png',   ver: 'mumu-v475' },
+    zhiya: { dir: 'zhiya', ver: 'mumu-v475' }
   };
   var KEY = 'mumu_theme';
   var raw = localStorage.getItem(KEY);
