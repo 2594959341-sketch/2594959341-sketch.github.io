@@ -196,7 +196,10 @@ const Daily = {
     return p.length ? p[Math.floor(Math.random() * p.length)] : '';
   },
   taskLoad(t) { if (t.taskLoad == null) return 1; const v = Number(t.taskLoad); return (v >= 1 && v <= 5) ? v : 1; },
-  actLoad(t) { const v = (t.taskLoadConsumed != null) ? Number(t.taskLoadConsumed) : null; if (v != null && v >= 1 && v <= 5) return v; return this.taskLoad(t); },
+  actLoad(t) {
+    if (t && t.doneMode === 'minimum') return 1; // v476：保底完成固定记 1 精力
+    const v = (t.taskLoadConsumed != null) ? Number(t.taskLoadConsumed) : null; if (v != null && v >= 1 && v <= 5) return v; return this.taskLoad(t);
+  },
   /* 平台字段归一化（v283）：历史数据是字符串，新数据是数组 —— 统一读成数组，避免字符串/数组混用崩 */
   appArr(v) {
     if (v == null || v === '') return [];
@@ -1248,6 +1251,7 @@ const Daily = {
 
 
   openLoadEditor(anchor, t) {
+    if (t && t.doneMode === 'minimum') { toast('保底完成固定记 1 精力，不用再调啦'); return; }
     document.querySelectorAll('.load-edit-menu').forEach(m => m.remove());
     const menu = document.createElement('div');
     menu.className = 'load-edit-menu';
@@ -1277,6 +1281,7 @@ const Daily = {
     const holiday = isAnnualHoliday(this.cur) || isSickLeave(this.cur);
     const linked = this.linkSatisfied(t, this.cur);
     const done = this.effDone(t, this.cur);
+    const minFixed = done && t.doneMode === 'minimum';
     const byLink = (linked && !this.isDone(t)) || t.autoGen;
     const total = t.steps.length, dn = t.steps.filter(s => s.done).length;
     const open = !!this._openTasks[t.id];
@@ -1305,7 +1310,7 @@ const Daily = {
         ${t.cat === 'kaogong' && t.actMin != null ? `<span class="ltime">实际${t.actMin}分钟</span>` : ''}
         ${t.steps.length ? `<span class="t-caret">${open ? '▾' : '▸'}</span>` : ''}
         ${(done && t.doneMode) ? `<span class="task-done-mode ${t.doneMode === 'minimum' ? 'minimum' : 'standard'}" title="${t.doneMode === 'minimum' ? '保底完成：只做最低动作续火花，不计入连续天数' : '标准完成：正常认真完成，计入连续天数'}">${t.doneMode === 'minimum' ? '保底完成' : '标准完成'}</span>` : ''}
-        ${(done && !this.isMealTask(t) && !this.isLoadFree(t)) ? `<span class="task-load ${this.taskType(t)}${done ? ' editable' : ''}"${done ? ` data-loadedit="${t.id}" role="button" tabindex="0" title="点击修改实际消耗精力（敷衍了就调小）"` : ` title="${this.taskType(t) === 'invest' ? '主动投资·计划精力' : '系统消耗·计划精力'}"`}>${this.taskType(t) === 'invest' ? '投' : '耗'}${done ? this.actLoad(t) : this.taskLoad(t)}</span>` : ''}
+        ${(done && !this.isMealTask(t) && !this.isLoadFree(t)) ? `<span class="task-load ${this.taskType(t)}${done && !minFixed ? ' editable' : ''}"${done ? (minFixed ? ` title="保底完成固定 1 精力"` : ` data-loadedit="${t.id}" role="button" tabindex="0" title="点击修改实际消耗精力（敷衍了就调小）"`) : ` title="${this.taskType(t) === 'invest' ? '主动投资·计划精力' : '系统消耗·计划精力'}"`}>${this.taskType(t) === 'invest' ? '投' : '耗'}${done ? this.actLoad(t) : this.taskLoad(t)}</span>` : ''}
       </div>
       <div class="t-steps" data-task="${t.id}" ${open ? '' : 'style="display:none"'}>
         ${t._tmpl ? `<div class="muted" style="padding:2px 0 6px">${icon('refresh',12)} 固定每日任务</div>` : ''}
@@ -1698,6 +1703,7 @@ const Daily = {
       if (hasSpark) {
         const mode = this._cmMode || 'standard';
         t.doneMode = mode;
+        if (mode === 'minimum') t.taskLoadConsumed = 1; // v476：保底完成实际精力固定 1
         this._markMinimum(date, t, mode === 'minimum');
       }
       if (t.steps.length) t.steps.forEach(s => { s.done = true; s.doneAt = Date.now(); });
