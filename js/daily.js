@@ -644,6 +644,7 @@ const Daily = {
     if (t.qTotal != null) e.qTotal = t.qTotal;
     if (t.qCorrect != null) e.qCorrect = t.qCorrect;
     if (t.qWrongTypes != null) e.qWrongTypes = t.qWrongTypes;
+    if (t.qReviewed != null) e.qReviewed = t.qReviewed;
     if (t.kgSubject) e.subject = t.kgSubject;         // v282：刷题时改过科目则同步，避免日志科目与错题科目不一致
     e.track = (window.KG && window.KG.trackOf) ? window.KG.trackOf(e.subject || '言语') : 'gongbian'; // v460
     return e;
@@ -1366,6 +1367,7 @@ const Daily = {
     const def = t.estMin || '';
     const wdef = t.actWhere || '';
     const isQuiz = t.studyType === '刷题';
+    const autoMode = this.autoKaogongMode(t);
     const qdef = (t.qTotal != null ? t.qTotal : '');
     const cdef = (t.qCorrect != null ? t.qCorrect : '');
     // 科目（决定错题题型选项）：优先任务自带，未记过则默认言语
@@ -1381,8 +1383,9 @@ const Daily = {
       ${isQuiz ? `<div class="form-row"><label>科目</label><select id="actQuizSubj">${subjOpts}</select></div>
       <div class="form-row"><label>刷了几道题</label><input id="actQuizTotal" type="number" value="${qdef}" placeholder="如实填，比如 30"></div>
       <div class="form-row"><label>对了几道</label><input id="actQuizCorrect" type="number" value="${cdef}" placeholder="如：24"></div>
-      <div id="wrongTypesWrap"></div>` : ''}
-      ${this._completionModeHTML()}
+      <div id="wrongTypesWrap"></div>
+      <div id="wrongReviewWrap"></div>` : ''}
+      ${autoMode ? '' : this._completionModeHTML()}
       <button class="btn" id="actMinOk" style="width:100%">保存并继续</button>`);
     const inp = document.getElementById('actMinInput');
     const winp = isQuiz ? null : document.getElementById('actWhereInput');
@@ -1396,19 +1399,30 @@ const Daily = {
       if (inp.value === '' || isNaN(Number(inp.value)) || Number(inp.value) < 0) return toast('填一下实际学了多久吧～（没学就填 0）');
       const w = winp ? winp.value.trim() : '';
       t.actMin = v; t.actWhere = w;
+      const qt = isQuiz ? (Number(qinp.value) || 0) : 0;
+      const qc = isQuiz ? (Number(cinp.value) || 0) : 0;
+      if (isQuiz && qc > qt) return toast('对的题数不能超过刷的总题数哦～');
       if (isQuiz) {
-        const qt = Number(qinp.value) || 0, qc = Number(cinp.value) || 0;
-        if (qc > qt) return toast('对的题数不能超过刷的总题数哦～');
         t.qTotal = qt; t.qCorrect = qc;
         t.kgSubject = curSub();
         t.qWrongTypes = this._readWrongTypes(wwrap, t.kgSubject);
+        const revEl = document.getElementById('qReviewed');
+        t.qReviewed = !!(revEl && revEl.checked);
       }
+      if (autoMode) this._cmMode = this.autoKaogongMode(t, { actMin: v, qTotal: qt, qCorrect: qc, qReviewed: t.qReviewed, qWrongTypes: t.qWrongTypes, kgSubject: t.kgSubject }) || 'standard';
       const arr = this.list(date); const tt = arr.find(x => x.id === t.id);
-      if (tt) { tt.actMin = v; tt.actWhere = w; if (isQuiz) { tt.qTotal = t.qTotal; tt.qCorrect = t.qCorrect; tt.kgSubject = t.kgSubject; tt.qWrongTypes = t.qWrongTypes; } } this.setList(date, arr);
+      if (tt) { tt.actMin = v; tt.actWhere = w; if (isQuiz) { tt.qTotal = t.qTotal; tt.qCorrect = t.qCorrect; tt.kgSubject = t.kgSubject; tt.qWrongTypes = t.qWrongTypes; tt.qReviewed = t.qReviewed; } } this.setList(date, arr);
       closeModal(); onConfirm();
     };
     if (isQuiz) {
-      const renderW = (reset) => { const n = Math.max(0, (Number(qinp.value) || 0) - (Number(cinp.value) || 0)); this._renderWrongTypes(wwrap, n, reset ? [] : this._readWrongTypes(wwrap, curSub()), curSub()); };
+      const renderW = (reset) => {
+        const n = Math.max(0, (Number(qinp.value) || 0) - (Number(cinp.value) || 0));
+        this._renderWrongTypes(wwrap, n, reset ? [] : this._readWrongTypes(wwrap, curSub()), curSub());
+        const rw = document.getElementById('wrongReviewWrap');
+        if (rw) rw.innerHTML = (this._targetQuizSubject(curSub(), t.title) && n > 0)
+          ? '<label style="display:block;margin-top:8px;font-size:13px"><input type="checkbox" id="qReviewed"' + (t.qReviewed ? ' checked' : '') + '> 已做错题复盘</label>'
+          : '';
+      };
       renderW(false);
       qinp.oninput = () => renderW(false);
       cinp.oninput = () => renderW(false);
@@ -1510,6 +1524,39 @@ const Daily = {
     }
     return learn >= 15 ? 'standard' : 'minimum';
   },
+  // v478：几类任务按数据自动判定标准/保底，不再手选
+  autoKaogongMode(t, data) {
+    const d = data || {};
+    const mode = t.studyType || (t.extra && t.extra.mode) || '';
+    const subj = d.kgSubject || this._taskSubject(t);
+    const num = (k, fallback) => { const v = (d[k] != null) ? d[k] : (t[k] != null ? t[k] : fallback); return Number(v) || 0; };
+    if (mode === '刷题' && this._targetQuizSubject(subj, t.title)) {
+      const total = num('qTotal', 0), correct = num('qCorrect', 0);
+      const wrong = Math.max(0, total - correct);
+      const reviewed = (d.qReviewed != null) ? !!d.qReviewed : !!t.qReviewed;
+      return (total >= 5 && (wrong === 0 || reviewed)) ? 'standard' : 'minimum';
+    }
+    if (mode === '网课') return num('actMin', 0) >= 30 ? 'standard' : 'minimum';
+    return null;
+  },
+  _targetQuizSubject(subj, title) {
+    const s = String(subj || '');
+    if (s) return /常识|言语|策略/.test(s);
+    return /常识判断|常识|言语理解|言语|策略选择|策略/.test(String(title || ''));
+  },
+  autoListenMode(t, min) { const v = Number(min != null ? min : (t && t.listenMin)) || 0; return v >= 15 ? 'standard' : 'minimum'; },
+  autoReadMode(t, min) { const v = Number(min != null ? min : (t && t.readMin)) || 0; return v >= 30 ? 'standard' : 'minimum'; },
+  autoModeFor(t, date) {
+    if (!t) return null;
+    if (t.cat === 'kaogong') return this.autoKaogongMode(t);
+    if (t.cat === 'growth') {
+      const area = this.growthArea(t.link);
+      if (area === '每日英语听力') return this.autoListenMode(t);
+      if (area === '阅读') return this.autoReadMode(t);
+      if (area === '墨墨') return this.bbdcModeFor(t, date);
+    }
+    return null;
+  },
   // 墨墨任务完成前：记录 本次时长 / 新学 / 复习，写入本地墨墨记录（面板与续火花同源）
   requireBbdcInfo(t, date, onConfirm) {
     this._cmMode = this.bbdcModeFor(t, date);
@@ -1568,13 +1615,13 @@ const Daily = {
     openModal(`<button class="close-x" onclick="closeModal()">×</button><h3>${icon('globe',18)} 记录每日英语听力</h3>
       <div class="muted" style="margin-bottom:10px">「${esc(t.title)}」今天练了多久？</div>
       <div class="form-row"><label>练习时长（分钟）</label><input id="elMinInput" type="text" inputmode="numeric" style="direction:ltr" value="${def}" placeholder="如实填，比如 20" autofocus></div>
-      ${this._completionModeHTML()}
       <button class="btn" id="elOk" style="width:100%">保存并继续</button>`);
     const minp = document.getElementById('elMinInput');
     const ok = () => {
       const m = Number(minp.value);
       if (minp.value === '' || isNaN(Number(minp.value)) || Number(minp.value) < 0) return toast('填一下今天练了多少分钟吧～');
       t.listenMin = m;
+      this._cmMode = this.autoListenMode(t, m);
       const arr = this.list(date); const tt = arr.find(x => x.id === t.id);
       if (tt) { tt.listenMin = t.listenMin; } this.setList(date, arr);
       closeModal(); onConfirm();
@@ -1617,6 +1664,8 @@ const Daily = {
   requireTaskInfo(t, date, onConfirm, withMode) {
     this._cmWithMode = !!withMode;
     this._cmMode = 'standard';
+    const auto = this.autoModeFor(t, date);
+    if (auto) this._cmMode = auto;
     if (t.cat === 'kaogong') return this.requireActMin(t, date, onConfirm);
     if (t.cat === 'sport') return this.requireSportInfo(t, date, onConfirm);
     if (t.cat === 'growth' && this.growthArea(t.link) === '英语') return this.requireEngInfo(t, date, onConfirm);
@@ -1672,7 +1721,6 @@ const Daily = {
       <div id="rdProg2"><div class="form-row"><label>读到第几页 / 第几章</label><input id="rdPages2" placeholder="例如：P120 / 第5章" value="${esc(t.readPages || '')}"></div></div>
       <div class="form-row"><label>书籍分类</label>
         <div class="rd-cat-pick" style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap">${cats.map(c => `<button class="btn sm ghost rd-cat-btn2${c.key === 'other' ? ' active' : ''}" data-cat="${c.key}" data-color="${c.color}" style="border:2px solid ${c.color};${c.key === 'other' ? `background:${c.color};color:#fff` : `background:#fff;color:${c.color}`}">${c.name}</button>`).join('')}</div></div>
-      ${this._completionModeHTML()}
       <button class="btn" id="rdOk2" style="width:100%;margin-top:12px">完成打卡</button>`);
     let cat = 'other';
     document.querySelectorAll('.rd-cat-btn2').forEach(b => b.onclick = () => {
@@ -1689,6 +1737,7 @@ const Daily = {
       t.readFinished = stSel.value === 'done';
       t.readPages = t.readFinished ? '' : (document.getElementById('rdPages2').value.trim() || '');
       t.readMin = Math.max(0, Number(document.getElementById('rdMin2').value) || 20);
+      this._cmMode = this.autoReadMode(t, t.readMin);
       t.readCat = cat;
       closeModal();
       onConfirm();
